@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Android app · Qindiaglobal</title>
-<meta name="description" content="Download the free Qindiaglobal Android app. Qindiaglobal app डाउनलोड करें।">
+<title>Get the app · Qindiaglobal</title>
+<meta name="description" content="Install the free Qindiaglobal app on Android, iPhone or computer. Qindiaglobal ऐप इंस्टॉल करें।">
 <meta name="theme-color" content="#1d3557">
 <link rel="canonical" href="https://qindiaglobal.com/app">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -18,8 +18,22 @@
 .steps section{background:var(--bg);border-radius:14px;padding:14px 18px}
 .steps h2{font-size:19px;margin:0 0 8px;color:var(--deep)}
 .steps ol{padding-inline-start:22px;margin:0}.steps li{margin:6px 0;font-size:15px}
+.webapp{background:#fff;border:2px solid var(--deep);border-radius:16px;padding:16px 18px;margin:8px 0 26px;text-align:center}
+.webapp h2{font-size:21px;margin:0 0 6px;color:var(--deep)}
+.webapp .steps{text-align:start;margin:14px 0 0}
+.steps h3{font-size:16px;margin:10px 0 4px}
+.apkh{font-size:20px;text-align:center;margin:8px 0 0;color:var(--deep)}
+.apkbox{padding-top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .tnote{background:var(--bg);border-radius:12px;padding:10px 14px;font-size:14px}
 </style>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Qindiaglobal">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="/pwa.js" defer></script>
 </head>
 <body>
 <header class="bar">
@@ -31,7 +45,35 @@
 <main class="wrap block">
   <div class="appbox">
     <img src="/icon-512.png" alt="Qindiaglobal app icon">
-    <h1>Qindiaglobal Android app</h1>
+    <h1>Get the Qindiaglobal app</h1>
+  </div>
+  <section class="webapp" id="web-app">
+    <h2>Fastest way: install the web app (Android, iPhone, computer)</h2>
+    <p>Free, no app store, about 1 MB, always up to date. · मुफ़्त, बिना ऐप स्टोर, हमेशा नया।</p>
+    <p><button class="btn" type="button" data-pwa-install data-pwa-always></button></p>
+    <div class="steps two">
+      <section lang="en">
+        <h3>Android phone (Chrome)</h3>
+        <ol><li>Tap <b>Install app</b> above, then <b>Install</b>.</li><li>Or: Chrome menu <b>⋮</b> → <b>Install app</b> / <b>Add to Home screen</b>.</li></ol>
+        <h3>iPhone / iPad (Safari)</h3>
+        <ol><li>Open qindiaglobal.com in <b>Safari</b>.</li><li>Tap <b>Share</b> (square with arrow ↑).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>
+        <h3>Computer (Chrome / Edge)</h3>
+        <ol><li>Click <b>Install app</b> above, or the install icon at the right end of the address bar.</li></ol>
+      </section>
+      <section lang="hi">
+        <h3>Android फ़ोन (Chrome)</h3>
+        <ol><li>ऊपर <b>ऐप इंस्टॉल करें</b> दबाएँ, फिर <b>Install</b> दबाएँ।</li><li>या: Chrome मेनू <b>⋮</b> → <b>Install app</b> / <b>Add to Home screen</b>।</li></ol>
+        <h3>iPhone / iPad (Safari)</h3>
+        <ol><li>qindiaglobal.com को <b>Safari</b> में खोलें।</li><li><b>शेयर</b> (तीर ↑ वाला चौकोर) दबाएँ।</li><li><b>Add to Home Screen</b> और फिर <b>Add</b> दबाएँ।</li></ol>
+        <h3>कंप्यूटर (Chrome / Edge)</h3>
+        <ol><li>ऊपर <b>ऐप इंस्टॉल करें</b> दबाएँ, या एड्रेस बार के दाएँ सिरे पर इंस्टॉल आइकन दबाएँ।</li></ol>
+      </section>
+    </div>
+  </section>
+
+  <h2 class="apkh">Or download the Android app file (APK)</h2>
+  <div class="appbox apkbox">
+    <h2 class="sr">Qindiaglobal Android app</h2>
     <p class="meta">Free · Version 1.0.7 · 1.6 MB · Android 7 and newer</p>
     <a class="btn" href="/download/qindiaglobal.apk" download="qindiaglobal.apk">Download app · ऐप डाउनलोड करें</a>
     <p class="meta" style="margin-top:12px">Coming soon on Google Play · जल्द ही Google Play पर</p>
@@ -60,7 +102,7 @@
     </section>
   </div>
 
-  <p class="tnote">The app opens qindiaglobal.com, so it always shows the latest website. It asks for the camera and microphone only when you start a call or a voice note. iPhone users can add the website to the home screen: Safari → Share → Add to Home Screen.<br>
+  <p class="tnote">The app opens qindiaglobal.com, so it always shows the latest website. It asks for the camera and microphone only when you start a call or a voice note. iPhone users: use the web app above (Safari → Share → Add to Home Screen).<br>
   यह ऐप qindiaglobal.com खोलता है, इसलिए हमेशा नई वेबसाइट दिखती है। कैमरा और माइक्रोफ़ोन की अनुमति केवल कॉल या वॉइस नोट के समय माँगी जाती है।</p>
 </main>
 <footer class="foot">
