@@ -35,8 +35,6 @@
 <link rel="alternate" hreflang="fr" href="https://qindiaglobal.com/?lang=fr">
 <link rel="alternate" hreflang="ar" href="https://qindiaglobal.com/?lang=ar">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icon-512.png">
-<link rel="manifest" href="/site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Qindiaglobal">
 <meta property="og:url" content="https://qindiaglobal.com/">
@@ -50,8 +48,15 @@
 {"@context":"https://schema.org","@type":"Organization","name":"Qindiaglobal","url":"https://qindiaglobal.com/","logo":"https://qindiaglobal.com/icon-512.png","slogan":"Queue up. Board with dignity.","description":"A citizens' initiative for orderly queues and self-discipline in public transport. Not approved by or connected with any government body."}
 </script>
 <link rel="stylesheet" href="/site.css">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Qindiaglobal">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="/pwa.js" defer></script>
 </head>
-<body>
+<body data-pwa-banner>
 <header class="bar">
   <div class="wrap bar-in">
     <a class="brand" href="/" aria-label="Qindiaglobal home"><b>Q</b>india<span>global</span></a>
@@ -71,6 +76,7 @@
       <div class="ctas">
         <a class="btn" href="#pledge" data-t="cta_pledge"></a>
         <a class="btn ghost" href="#share" data-t="cta_share"></a>
+        <button class="btn ghost" type="button" data-pwa-install hidden></button>
       </div>
       <p class="hero-disc" data-t="disc"></p>
       <div class="counter" id="counter" hidden>
@@ -247,7 +253,7 @@
   <div class="wrap">
     <p class="disc"><b data-t="discH"></b> <span data-t="disc"></span></p>
     <p><b data-t="privacyH"></b> <span data-t="privacy"></span></p>
-    <p><a class="flink" href="/terms.html" data-t="terms_link"></a> · <a class="flink" href="/terms.html#privacy" data-t="privacy_link"></a> · <a class="flink" href="/advertise">Advertise</a> · <a class="flink" href="/app"><b>Android app</b></a></p>
+    <p><a class="flink" href="/terms.html" data-t="terms_link"></a> · <a class="flink" href="/terms.html#privacy" data-t="privacy_link"></a> · <a class="flink" href="/advertise">Advertise</a> · <a class="flink" href="/app"><b>Get the app (Android · iPhone · computer)</b></a></p>
     <p class="small"><span data-t="tagline"></span> © <span id="year"></span> qindiaglobal.com</p>
     <p class="small"><a class="flink" href="/legal/">Policies</a> · <a class="flink" href="/legal/community-guidelines">Community Guidelines</a> · <a class="flink" href="/legal/grievance">Grievance Officer · Report a problem</a> · <a class="flink" href="/legal/cookies">Cookies</a> · <a class="flink" href="/legal/disclaimer">Disclaimer</a></p>
   </div>

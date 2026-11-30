@@ -1,1 +1,27 @@
-{"name":"Qindiaglobal","short_name":"Qindiaglobal","start_url":"/","display":"standalone","background_color":"#f4f6fa","theme_color":"#1d3557","icons":[{"src":"/icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "id": "/",
+  "name": "Qindiaglobal: Queue up. Board with dignity.",
+  "short_name": "Qindiaglobal",
+  "description": "Citizens' initiative for orderly queues and self-discipline in public transport. Take the pledge, join the community, read the blog. Not approved by or connected with any government body.",
+  "lang": "en",
+  "dir": "auto",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#1d3557",
+  "theme_color": "#1d3557",
+  "categories": ["social", "news", "lifestyle"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Take the pledge", "short_name": "Pledge", "url": "/#pledge", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Community", "short_name": "Community", "url": "/community", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Blog", "short_name": "Blog", "url": "/blog/", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
