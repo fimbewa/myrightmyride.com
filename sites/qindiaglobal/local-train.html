@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check Your Local Train Time · Qindiaglobal</title>
+<meta name="description" content="Mumbai local trains: pick your From and To station and see the route, where to change, stops, travel time, approximate fare, how often trains run and what fellow travellers report. Free, by Qindiaglobal.">
+<meta name="theme-color" content="#1d3557">
+<link rel="canonical" href="https://qindiaglobal.com/local-train">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Check Your Local Train Time · Mumbai local">
+<meta property="og:description" content="Route, changes, stops, time, fare and live reports from fellow travellers. Western, Central, Harbour, Trans-Harbour and Uran lines.">
+<meta property="og:image" content="https://qindiaglobal.com/og.png">
+<link rel="stylesheet" href="/site.css">
+<style>
+.lt-hero{background:var(--deep);color:#fff;border-radius:22px;padding:22px 18px;margin:16px 0}
+.lt-hero h1{color:#fff;font-size:clamp(26px,6.5vw,38px);margin:0 0 6px}
+.lt-hero p{margin:0;opacity:.92}
+.tnote{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--muted);margin:0}
+.plan{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:14px;display:grid;gap:10px}
+.fld{position:relative}
+.fld label{display:block;font-weight:700;font-size:13px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.fld input{font-size:18px;padding:13px 14px}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:4;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(20,33,61,.15);margin:4px 0 0;padding:4px;list-style:none;max-height:280px;overflow:auto}
+.sugg li{padding:10px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.sugg li:hover,.sugg li[aria-selected=true]{background:var(--bg)}
+.dots{display:inline-flex;gap:3px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.swap{justify-self:center;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 16px;font:inherit;font-weight:700;color:var(--deep);cursor:pointer}
+.plan .btn{width:100%;font-size:18px;padding:14px}
+.recent-s{display:flex;flex-wrap:wrap;gap:6px}
+.recent-s button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--deep)}
+.res{margin-top:16px;display:grid;gap:14px}
+.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px}
+.box h2{font-size:19px;margin:0 0 10px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.sum div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.sum b{display:block;font-size:20px;color:var(--deep)}
+.sum span{font-size:13px;color:var(--muted)}
+.leg{border-inline-start:6px solid var(--deep);padding:4px 0 4px 12px;margin:10px 0}
+.leg h3{margin:0;font-size:17px}
+.leg p{margin:2px 0;font-size:15px}
+.chg{background:#fff7ed;border:1px dashed var(--accent);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600;margin:8px 0}
+details.stops summary{cursor:pointer;color:var(--deep);font-weight:600;font-size:14px}
+details.stops ol{margin:6px 0 0;padding-inline-start:22px;font-size:14px;columns:2;column-gap:20px}
+.fast{display:inline-block;font-size:11px;font-weight:800;background:var(--accent);color:#fff;border-radius:6px;padding:0 5px;vertical-align:middle}
+.fares{width:100%;border-collapse:collapse;font-size:15px}
+.fares td,.fares th{padding:8px;border-bottom:1px solid var(--line);text-align:start}
+.fares td:last-child{text-align:end;font-weight:700}
+.next{font-size:17px}
+.next b{color:var(--deep);font-size:22px}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.links a{display:block;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);background:#fff}
+.links a b{display:block;color:var(--deep)}
+.links a span{font-size:13px;color:var(--muted)}
+.rep-sum{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.rep-sum span{background:var(--bg);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
+.rep-list{list-style:none;margin:0;padding:0;font-size:14px;display:grid;gap:4px}
+.rep-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:8px}
+.rep-btns button{font:inherit;font-weight:700;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 8px;cursor:pointer}
+.rep-btns button:hover{border-color:var(--deep)}
+.rep-sel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ltabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.ltabs button{flex:none;font:inherit;font-weight:700;border-radius:999px;padding:8px 14px;border:2px solid var(--c);background:#fff;color:var(--c);cursor:pointer}
+.ltabs button[aria-pressed=true]{background:var(--c);color:#fff}
+.slist{list-style:none;margin:12px 0 0;padding:0;position:relative}
+.slist li{display:flex;align-items:center;gap:10px;padding:7px 0 7px 4px;position:relative}
+.slist li::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:4px;background:var(--c)}
+.slist li:first-child::before{top:50%}.slist li:last-child::before{bottom:50%}
+.slist .st{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid var(--c);position:relative;z-index:1;flex:none}
+.slist button{font:inherit;text-align:start;background:none;border:0;padding:0;cursor:pointer;color:var(--ink);font-weight:600;flex:1}
+.slist small{color:var(--muted);font-size:12px}
+.slist .seg{font-size:13px;color:var(--muted);font-weight:700;padding-left:30px}
+.slist .seg::before{display:none}
+.qtip{background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:14px 16px}
+.qtip h2{color:var(--accent);font-size:18px;margin:0 0 6px}
+.qtip ul{margin:0;padding-inline-start:20px}
+@media (max-width:520px){details.stops ol{columns:1}.rep-sel{grid-template-columns:1fr}}
+</style>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Qindiaglobal">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="/pwa.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="brand" href="/" aria-label="Qindiaglobal home"><b>Q</b>india<span>global</span></a>
+    <select id="lang" aria-label="Language"></select>
+  </div>
+  <nav class="wrap nav"><a href="/">Home</a><a href="/local-train" aria-current="page"><b data-x="navTrain">Local Train Time</b></a><a href="/community">Community</a><a href="/blog/">Blog</a><a href="/#pledge">Pledge</a></nav>
+</header>
+<main class="wrap block" dir="ltr">
+  <section class="lt-hero">
+    <h1 data-x="h1">Check Your Local Train Time</h1>
+    <p data-x="lead">Mumbai local trains: choose where you start and where you are going.</p>
+  </section>
+  <p class="tnote"><b data-x="noteH">Please note:</b> <span data-x="note">Times here are estimates from the usual service pattern, not live railway data. For live running status and tickets, use the official Indian Railways links below. Qindiaglobal is a citizens' initiative and is not connected with Indian Railways or any government body.</span></p>
+
+  <form class="plan" id="plan" autocomplete="off">
+    <div class="fld"><label for="from" data-x="from">From</label><input id="from" placeholder="Type a station, e.g. Dadar" data-xph="ph" aria-autocomplete="list" aria-controls="sug-from"><ul class="sugg" id="sug-from" role="listbox" hidden></ul></div>
+    <button type="button" class="swap" id="swap" aria-label="Swap From and To">⇅ <span data-x="swap">Swap</span></button>
+    <div class="fld"><label for="to" data-x="to">To</label><input id="to" placeholder="Type a station, e.g. Thane" data-xph="ph" aria-autocomplete="list" aria-controls="sug-to"><ul class="sugg" id="sug-to" role="listbox" hidden></ul></div>
+    <p class="msg bad" id="planMsg" role="alert"></p>
+    <button class="btn" type="submit" data-x="go">Check trains</button>
+    <div class="recent-s" id="recent"></div>
+  </form>
+
+  <div class="res" id="res" hidden></div>
+
+  <section class="box" style="margin-top:16px">
+    <h2 data-x="linesH">Lines and stations</h2>
+    <p class="small" style="margin:0 0 10px;color:var(--muted)" data-x="linesLead">Tap a station to choose it. FAST = most fast trains stop here.</p>
+    <div class="ltabs" id="ltabs" role="group" aria-label="Lines"></div>
+    <ul class="slist" id="slist"></ul>
+  </section>
+
+  <section class="box" style="margin-top:16px">
+    <h2 data-x="liveH">Live status and tickets (official)</h2>
+    <div class="links">
+      <a href="https://enquiry.indianrail.gov.in/mntes/" target="_blank" rel="noopener"><b>NTES</b><span data-x="ntes">Live running status of trains, by Indian Railways</span></a>
+      <a href="https://www.utsonmobile.indianrail.gov.in/" target="_blank" rel="noopener"><b>UTS</b><span data-x="uts">Local train tickets and season passes on your phone</span></a>
+      <a href="https://play.google.com/store/search?q=RailOne%20CRIS&amp;c=apps" target="_blank" rel="noopener"><b>RailOne</b><span data-x="railone">Indian Railways' official all-in-one app</span></a>
+      <a href="https://wr.indianrailways.gov.in/" target="_blank" rel="noopener"><b>Western Railway</b><span data-x="wr">Official notices, blocks and timetable</span></a>
+      <a href="https://cr.indianrailways.gov.in/" target="_blank" rel="noopener"><b>Central Railway</b><span data-x="cr">Official notices, blocks and timetable (Central, Harbour, Trans-Harbour)</span></a>
+      <a href="https://railmadad.indianrailways.gov.in/" target="_blank" rel="noopener"><b>Rail Madad · 139</b><span data-x="madad">Complaints and help during your journey</span></a>
+    </div>
+    <p class="small" style="margin:10px 0 0;color:var(--muted)" data-x="help">In an emergency: Railway helpline 139 · RPF security 182 · Mumbai Railway Police (GRP) 1512 · Police 112.</p>
+  </section>
+
+  <section class="qtip" style="margin-top:16px">
+    <h2 data-x="qH">Board like a Qindian 🙂</h2>
+    <ul>
+      <li data-x="q1">Stand in a line at the door mark. Let people get off first.</li>
+      <li data-x="q2">Never board or get off a moving train. Never sit on the footboard or roof.</li>
+      <li data-x="q3">Keep seats for women, senior citizens and people with disabilities in their coaches.</li>
+      <li data-x="q4">Cross tracks only by the bridge or subway.</li>
+    </ul>
+  </section>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p class="disc"><b data-t="discH"></b> <span data-t="disc"></span></p>
+    <p class="small"><span data-t="tagline"></span> · qindiaglobal.com</p>
+  </div>
+</footer>
+<script src="/i18n.js"></script>
+<script src="/i18n-in1.js"></script>
+<script src="/i18n-in2.js"></script>
+<script src="/local-train-data.js"></script>
+<script src="/local-train.js"></script>
+</body>
+</html>
