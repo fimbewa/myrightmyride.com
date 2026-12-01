@@ -30,6 +30,7 @@ const KIND_OF = { jpg: "photo", mp4: "video", webm: "video", m4a: "audio", weba:
 const mediaKind = name => (name ? KIND_OF[String(name).split(".").pop()] || null : null);
 // { photo } or { video } or { audio } with the address, for one stored media name.
 const mediaOut = name => { const k = mediaKind(name); return k ? { [k]: "/media/" + name } : {}; };
+const REACTIONS = ["like", "love", "haha", "wow", "sad", "angry", "respect"]; // 👍 ❤️ 😂 😮 😢 😡 🙏
 const TEXT_MAX = 5000, COMMENT_MAX = 1000, MESSAGE_MAX = 2000, BIO_MAX = 300;
 const USERNAME_RX = /^[a-z0-9_.]{3,20}$/;
 const RESERVED = new Set(["admin", "owner", "qindia", "qindiaglobal", "support", "help", "official", "moderator", "root", "system", "api", "media", "me", "login", "signup", "community", "blog", "terms", "privacy", "everyone", "null", "undefined"]);
@@ -101,6 +102,8 @@ CREATE TABLE IF NOT EXISTS s_settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
   db.exec("CREATE TABLE IF NOT EXISTS s_views (post_id INTEGER NOT NULL REFERENCES s_posts(id) ON DELETE CASCADE, viewer TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post_id, viewer))");
   for (const col of ["page_id", "share_of"]) if (!db.prepare("PRAGMA table_info(s_posts)").all().some(c => c.name === col)) db.exec(`ALTER TABLE s_posts ADD COLUMN ${col} INTEGER`);
   db.exec("CREATE INDEX IF NOT EXISTS s_posts_page ON s_posts(page_id, id)");
+  // Added later: emoji reactions (like Facebook). Every reaction counts in s_posts.likes; kind says which emoji.
+  if (!db.prepare("PRAGMA table_info(s_likes)").all().some(c => c.name === "kind")) db.exec("ALTER TABLE s_likes ADD COLUMN kind TEXT NOT NULL DEFAULT 'like'");
   // Added later: an optional email (checked with a code) for resetting a forgotten password by email.
   if (!db.prepare("PRAGMA table_info(s_users)").all().some(c => c.name === "email")) db.exec("ALTER TABLE s_users ADD COLUMN email TEXT");
   db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS s_users_email ON s_users(email) WHERE email IS NOT NULL;
@@ -118,7 +121,7 @@ CREATE TABLE IF NOT EXISTS s_codes (
   // IT Intermediary Rules 2021, rule 3(1)(c): remind every member of the rules at least once every three months
   // and whenever the rules change. RULES_DATE is the "last updated" date of /legal/terms.
   if (!db.prepare("PRAGMA table_info(s_users)").all().some(c => c.name === "rules_seen")) db.exec("ALTER TABLE s_users ADD COLUMN rules_seen INTEGER");
-  const RULES_DATE = Date.UTC(2026, 10, 28, 9, 0), // text and links only (version 1.2)
+  const RULES_DATE = Date.UTC(2026, 11, 1, 4, 0), // Events and Marketplace added (version 1.3)
     REMIND_MS = 90 * 24 * 3600_000;
   const rulesDue = u => !u.rules_seen || u.rules_seen < RULES_DATE || Date.now() - u.rules_seen > REMIND_MS;
 
@@ -585,7 +588,7 @@ CREATE TABLE IF NOT EXISTS s_codes (
       // A live stream (on YouTube or Facebook) shared here: "live" while it is on, "wasLive" afterwards.
       ...(p.live_until ? (p.live_until > now() ? { live: true } : { wasLive: true }) : {}),
       likes: p.likes, comments: p.comments, created_at: p.created_at,
-      liked: meId ? !!db.prepare("SELECT 1 FROM s_likes WHERE post_id = ? AND user_id = ?").get(p.id, meId) : false,
+      ...reactionsOf(p, meId),
       mine: meId === p.user_id,
       // A post made as a Page shows the Page (like Facebook), not the person who wrote it.
       user: p.page_id ? { username: p.pg_handle, name: p.pg_name, avatar: avatarUrl(p.pg_avatar), page: true } : { username: p.username, name: p.name, avatar: avatarUrl(p.avatar) },
@@ -597,6 +600,12 @@ CREATE TABLE IF NOT EXISTS s_codes (
     }
     return out;
   };
+  // Emoji reactions: { liked, reaction: my emoji kind or null, reactions: [[kind, count], ...] most first }.
+  function reactionsOf(p, meId) {
+    const mine = meId ? db.prepare("SELECT kind FROM s_likes WHERE post_id = ? AND user_id = ?").get(p.id, meId) : null;
+    const reactions = p.likes > 0 ? db.prepare("SELECT kind, COUNT(*) AS n FROM s_likes WHERE post_id = ? GROUP BY kind ORDER BY n DESC, kind").all(p.id).map(x => [x.kind, x.n]) : [];
+    return { liked: !!mine, reaction: mine ? mine.kind : null, reactions };
+  }
   const POST_SQL = "SELECT p.*, u.username, u.name, u.avatar, pg.handle AS pg_handle, pg.name AS pg_name, pg.avatar AS pg_avatar FROM s_posts p JOIN s_users u ON u.id = p.user_id LEFT JOIN s_pages pg ON pg.id = p.page_id";
   // A post is visible to everyone when it is "ok"; its author also sees it while it waits for the owner.
   // Posts of a Page that the site owner closed are not shown.
@@ -675,16 +684,29 @@ CREATE TABLE IF NOT EXISTS s_codes (
   r.post("/api/s/posts/:id/like", login, (req, res) => {
     const p = okPost(Number(req.params.id)), me = req.me;
     if (!p || blockedEither(p.user_id, me.id)) return bad(res, "Not found.", 404);
-    const on = (req.body || {}).like !== false;
+    const b = req.body || {}, on = b.like !== false;
+    // An emoji reaction (like, love, haha, wow, sad, angry, respect). Changing it keeps the count the same.
+    const kind = REACTIONS.includes(b.reaction) ? b.reaction : "like";
     db.transaction(() => {
       if (on) {
-        if (db.prepare("INSERT OR IGNORE INTO s_likes(post_id, user_id, created_at) VALUES(?,?,?)").run(p.id, me.id, now()).changes) {
+        if (!db.prepare("INSERT OR IGNORE INTO s_likes(post_id, user_id, created_at, kind) VALUES(?,?,?,?)").run(p.id, me.id, now(), kind).changes) db.prepare("UPDATE s_likes SET kind = ? WHERE post_id = ? AND user_id = ?").run(kind, p.id, me.id);
+        else {
           db.prepare("UPDATE s_posts SET likes = likes + 1 WHERE id = ?").run(p.id);
           if (!db.prepare("SELECT 1 FROM s_notifs WHERE user_id = ? AND kind = 'like' AND actor_id = ? AND post_id = ?").get(p.user_id, me.id, p.id)) notify(p.user_id, "like", me.id, p.id);
         }
       } else if (db.prepare("DELETE FROM s_likes WHERE post_id = ? AND user_id = ?").run(p.id, me.id).changes) db.prepare("UPDATE s_posts SET likes = MAX(0, likes - 1) WHERE id = ?").run(p.id);
     })();
-    res.json({ likes: db.prepare("SELECT likes FROM s_posts WHERE id = ?").get(p.id).likes, liked: on });
+    const likes = db.prepare("SELECT likes FROM s_posts WHERE id = ?").get(p.id).likes;
+    res.json({ likes, ...reactionsOf({ id: p.id, likes }, me.id) });
+  });
+
+  // Who reacted to a post, and with which emoji (newest first).
+  r.get("/api/s/posts/:id/reactions", optional, (req, res) => {
+    const meId = req.me ? req.me.id : 0;
+    const p = db.prepare(`${POST_SQL} WHERE p.id = ? AND ${visible(meId)}${notBlocked(meId)}`).get(Number(req.params.id));
+    if (!p) return bad(res, "This post is not available.", 404);
+    const rows = db.prepare("SELECT l.kind, u.username, u.name, u.avatar FROM s_likes l JOIN s_users u ON u.id = l.user_id WHERE l.post_id = ? AND u.status = 'ok' ORDER BY l.created_at DESC LIMIT 500").all(p.id);
+    res.json({ ...reactionsOf(p, meId), people: rows.map(x => ({ kind: x.kind, user: pubUser(x) })) });
   });
 
   r.post("/api/s/posts/:id/comments", login, (req, res) => {
@@ -912,6 +934,8 @@ CREATE TABLE IF NOT EXISTS s_codes (
   Object.assign(ext, { owner, setting });
   require("./qindia-calls")(ext);
   require("./qindia-live")(ext);
+  require("./qindia-events")(ext);
+  require("./qindia-market")(ext);
 
   // ---------- owner: community moderation on /admin ----------
   r.get("/api/admin/community", owner, (req, res) => {
