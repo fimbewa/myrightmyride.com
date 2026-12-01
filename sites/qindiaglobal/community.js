@@ -1,6 +1,7 @@
 // Q India Community: the page at qindiaglobal.com/community. One page; the part after # picks the screen:
 // #/ feed · #/new · #/p/<id> post · #/u/<username> profile · #/search · #/chats · #/chat/<username> · #/notifs · #/me · #/login · #/signup · #/recover
 // #/watch · #/watch/popular · #/watch/subs · #/watch/u/<username> · #/watch/pg/<handle> · #/v/<id> (Watch) · #/pages · #/pages/new · #/pg/<handle> · #/pg/<handle>/edit (Pages) · #/share/<post id> · #/reels (short videos) · #/status/new · #/status/<username> (Status / Stories) · #/groups · #/g/new · #/g/<id> · #/g/<id>/info · #/join/<code> (group chats)
+// #/events · #/events/going|mine|past · #/e/new · #/e/new/<page handle> · #/e/<id> · #/e/<id>/edit (Events) · #/market · #/market/mine · #/m/new · #/m/<id> · #/m/<id>/edit (Marketplace)
 (function () {
   "use strict";
   const view = document.getElementById("view");
@@ -317,13 +318,47 @@
   }
 
   // ---------- posts ----------
-  function postCard(p, { full } = {}) {
-    const likeBtn = h("button", { type: "button", cls: p.liked ? "on" : "" }, (p.liked ? "♥ " : "♡ ") + (p.likes || "") + " Like");
-    likeBtn.onclick = async () => {
-      if (!me) return needLogin("Please log in to like posts.");
-      try { const d = await api(`/api/s/posts/${p.id}/like`, { body: { like: !p.liked } }); p.liked = d.liked; p.likes = d.likes; likeBtn.className = p.liked ? "on" : ""; likeBtn.textContent = (p.liked ? "♥ " : "♡ ") + (p.likes || "") + " Like"; }
-      catch (e) { alertNote(e.message); }
+  // Emoji reactions (like Facebook): tap Like for 👍, or hold it (or tap 😊) to pick another feeling.
+  const REACT = { like: ["👍", "Like"], love: ["❤️", "Love"], haha: ["😂", "Haha"], wow: ["😮", "Wow"], sad: ["😢", "Sad"], angry: ["😡", "Angry"], respect: ["🙏", "Respect"] };
+  function reactBar(p) {
+    const btn = h("button", { type: "button" }), pick = h("button", { type: "button", cls: "rpick", "aria-label": "Choose a reaction", title: "Choose a reaction" }, "😊");
+    const sum = h("button", { type: "button", cls: "rsum" });
+    const paint = () => {
+      const r = REACT[p.reaction];
+      btn.className = p.reaction ? "on r-" + p.reaction : ""; btn.textContent = r ? r[0] + " " + r[1] : "👍 Like";
+      const top = (p.reactions || []).slice(0, 3).map(x => (REACT[x[0]] || REACT.like)[0]).join("");
+      sum.hidden = !p.likes; sum.textContent = top + " " + (p.likes || "");
     };
+    const send = async (on, kind) => {
+      if (!me) return needLogin("Please log in to react to posts.");
+      try { Object.assign(p, await api(`/api/s/posts/${p.id}/like`, { body: { like: on, reaction: kind } })); paint(); } catch (e) { alertNote(e.message); }
+    };
+    const openPicker = () => {
+      if (!me) return needLogin("Please log in to react to posts.");
+      document.querySelectorAll(".reacts").forEach(x => x.remove());
+      const bar = h("div", { cls: "reacts", role: "menu" }, Object.entries(REACT).map(([k, [emo, label]]) =>
+        h("button", { type: "button", cls: p.reaction === k ? "on" : "", title: label, "aria-label": label, onclick: ev => { ev.stopPropagation(); bar.remove(); send(true, k); } }, emo)));
+      btn.parentNode.style.position = "relative"; btn.parentNode.append(bar);
+      setTimeout(() => document.addEventListener("click", () => bar.remove(), { once: true }));
+    };
+    let press = null, held = false;
+    btn.onpointerdown = () => { held = false; press = setTimeout(() => { held = true; openPicker(); }, 450); };
+    btn.onpointerup = btn.onpointerleave = btn.onpointercancel = () => clearTimeout(press);
+    btn.oncontextmenu = e => { e.preventDefault(); };
+    btn.onclick = e => { e.stopPropagation(); if (held) { held = false; return; } send(!p.reaction, p.reaction ? undefined : "like"); };
+    pick.onclick = e => { e.stopPropagation(); openPicker(); };
+    sum.onclick = async () => {
+      const card = sum.closest(".post"), old = card && card.querySelector(".rlist");
+      if (old) return old.remove();
+      let d; try { d = await api(`/api/s/posts/${p.id}/reactions`); } catch (e) { return alertNote(e.message); }
+      const tabs = (d.reactions || []).map(([k, n]) => (REACT[k] || REACT.like)[0] + " " + n).join("   ");
+      card.append(h("div", { cls: "rlist" }, h("div", { cls: "muted", text: tabs }), d.people.map(x => h("a", { cls: "row who", href: "#/u/" + x.user.username }, avatar(x.user, "sm"), h("span", { cls: "grow" }, x.user.name), h("span", { text: (REACT[x.kind] || REACT.like)[0] })))));
+    };
+    paint();
+    return { btn, pick, sum };
+  }
+  function postCard(p, { full } = {}) {
+    const rx = reactBar(p), likeBtn = rx.btn;
     const link = location.origin + "/community#/p/" + p.id;
     // Share: on Q India Community (to my followers) or outside (WhatsApp and other apps).
     const share = h("button", { type: "button" }, "↗ Share");
@@ -357,7 +392,8 @@
       !p.video && p.live && p.status === "ok" && h("a", { cls: "watchlink live", href: "#/live/" + p.id }, "🔴 LIVE now · Watch with live chat"),
       !p.video && !p.live && (p.yt || p.fb) && p.status === "ok" && h("a", { cls: "watchlink", href: "#/v/" + p.id }, "▶ Open in Watch · " + views(p.views)),
       p.shared && sharedBox(p.shared),
-      h("div", { cls: "acts" }, likeBtn, full ? h("span", { cls: "muted", style: "flex:1;text-align:center;padding:8px", text: "💬 " + p.comments }) : h("a", { href: "#/p/" + p.id }, "💬 " + (p.comments || "") + " Comment"), share));
+      p.status === "ok" && h("div", { cls: "rrow" }, rx.sum),
+      h("div", { cls: "acts" }, likeBtn, rx.pick, full ? h("span", { cls: "muted", style: "flex:1;text-align:center;padding:8px", text: "💬 " + p.comments }) : h("a", { href: "#/p/" + p.id }, "💬 " + (p.comments || "") + " Comment"), share));
     return card;
   }
   // The original post inside a share.
@@ -444,7 +480,8 @@
     const top = me ? composer(p => list.prepend(postCard(p))) : h("div", { cls: "card" }, h("h1", { text: "Q India Community" }),
       h("p", { text: "Share posts and photos, follow people, and message friends privately. Free for everyone, always." }),
       h("p", {}, h("a", { cls: "btn", href: "#/signup" }, "Create free account"), " ", h("a", { cls: "sbtn", href: "#/login" }, "Log in")));
-    show(rulesNote(), liveBar(), me && storyBar(), top, tabs, list);
+    const quick = h("div", { cls: "quick" }, h("a", { href: "#/events" }, "📅 Events"), h("a", { href: "#/market" }, "🛒 Marketplace"), me && h("a", { href: "#/groups" }, "👥 Groups"), me && h("a", { href: "#/pages" }, "📄 Pages"));
+    show(rulesNote(), liveBar(), me && storyBar(), quick, top, tabs, list);
     await loadMore(list, b => `/api/s/feed?tab=${tab}&before=${b}`, d => d.posts.map(p => postCard(p)),
       tab === "following" ? h("div", { cls: "empty" }, h("p", { text: "Nothing here yet. Follow people to see their posts, or look at everyone's posts." }), h("a", { cls: "sbtn", href: "#/all" }, "See everyone"), " ", h("a", { cls: "sbtn", href: "#/search" }, "Find people"))
         : h("p", { cls: "empty", text: "No posts yet. Be the first to share something!" }));
@@ -552,9 +589,10 @@
   async function notifsPage() {
     if (!me) return needLogin();
     let d; try { d = await api("/api/s/notifs"); } catch (e) { return show(h("p", { cls: "empty", text: e.message })); }
-    const TXT = { like: "liked your post", comment: "commented on your post", follow: "started following you", share: "shared your post", live: "is live now 🔴" };
-    show(h("h1", { text: "Alerts" }), h("div", { cls: "list" }, d.items.length ? d.items.map(n => h("a", { cls: "li" + (n.read ? "" : " unread"), href: n.post_id ? (n.kind === "live" ? "#/live/" : "#/p/") + n.post_id : "#/u/" + n.user.username },
-      avatar(n.user), h("span", { cls: "grow" }, h("b", { text: n.user.name }), " ", TXT[n.kind] || n.kind, h("div", { cls: "last", text: ago(n.created_at) })))) : h("p", { cls: "empty", text: "No alerts yet. When someone likes, comments or follows you, it shows here." })));
+    const TXT = { like: "liked your post", comment: "commented on your post", follow: "started following you", share: "shared your post", live: "is live now 🔴",
+      event_new: "made a new event 📅", event_going: "is going to your event", event_changed: "changed the time or place of an event", event_cancel: "cancelled an event" };
+    show(h("h1", { text: "Alerts" }), h("div", { cls: "list" }, d.items.length ? d.items.map(n => h("a", { cls: "li" + (n.read ? "" : " unread"), href: n.post_id ? (n.kind === "live" ? "#/live/" : /^event/.test(n.kind) ? "#/e/" : "#/p/") + n.post_id : "#/u/" + n.user.username },
+      avatar(n.user), h("span", { cls: "grow" }, h("b", { text: n.user.name }), " ", TXT[n.kind] || n.kind, h("div", { cls: "last", text: ago(n.created_at) })))) : h("p", { cls: "empty", text: "No alerts yet. When someone reacts, comments or follows you, it shows here." })));
     badges();
   }
 
@@ -701,6 +739,8 @@
     d.messages.forEach(add);
     const m = msgBox();
     const ta = h("textarea", { name: "text", rows: 1, maxlength: 2000, placeholder: "Message", "aria-label": "Message" });
+    // "Message seller" on Marketplace starts the message for you.
+    try { const dk = "qi_chat_draft:" + u.username, dr = sessionStorage.getItem(dk); if (dr) { ta.value = dr; sessionStorage.removeItem(dk); } } catch {}
     let sending = false;
     const send = async (text, photo, audio) => {
       if (sending) return; sending = true;
@@ -780,7 +820,7 @@
     if (!me) { try { sessionStorage.setItem("qi_after_login", "#/pg/" + handle); } catch {} return needLogin("Please log in or create a free account to see this Page."); }
     let d; try { d = await api("/api/s/pages/" + encodeURIComponent(handle)); } catch (e) { return show(h("p", { cls: "empty", text: e.message })); }
     const pg = d.page, btns = h("div", { cls: "btns" });
-    if (pg.mine) btns.append(h("a", { cls: "sbtn dark", href: `#/pg/${pg.handle}/edit` }, "Edit Page"));
+    if (pg.mine) btns.append(h("a", { cls: "sbtn dark", href: `#/pg/${pg.handle}/edit` }, "Edit Page"), !pg.closed && h("a", { cls: "sbtn", href: "#/e/new/" + pg.handle }, "📅 Create event"));
     else {
       const fb = h("button", { cls: "sbtn " + (pg.following ? "" : "main") }, pg.following ? "Following ✓" : "Follow");
       fb.onclick = async () => { try { await api(`/api/s/pages/${pg.handle}/follow`, { body: { follow: !pg.following } }); route(); } catch (e) { alertNote(e.message); } };
@@ -1438,11 +1478,204 @@
   setInterval(() => { if (!document.hidden && tok) loadMe(); }, 30000);
 
   // ---------- screens ----------
+  // ---------- Events (like Facebook Events) ----------
+  // A member or a Page announces a queue drive, awareness walk, meeting or online meet. Text and links only.
+  const when = ms => new Date(ms).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const localInput = ms => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "");
+  const share = (title, link) => navigator.share ? navigator.share({ title, url: link }).catch(() => {}) : window.open("https://wa.me/?text=" + encodeURIComponent(title + " " + link), "_blank", "noopener");
+  const calTile = ms => { const d = new Date(ms); return h("span", { cls: "caltile", "aria-hidden": "true" }, h("small", { text: d.toLocaleString("en-IN", { month: "short" }) }), h("b", { text: d.getDate() })); };
+  const eventRow = e => h("a", { cls: "li", href: "#/e/" + e.id }, calTile(e.starts_at),
+    h("span", { cls: "grow", style: "min-width:0" }, h("b", { text: e.title }), h("div", { cls: "last", text: when(e.starts_at) }),
+      h("div", { cls: "last", text: [e.link && !e.place ? "Online" : e.place, e.city].filter(Boolean).join(", ") + " · " + e.going + " going" })),
+    e.cancelled ? h("span", { cls: "tag bad", text: "Cancelled" }) : e.status === "pending" ? h("span", { cls: "tag", text: "Waiting" }) : e.my ? h("span", { cls: "tag ok", text: e.my === "going" ? "Going" : "Interested" }) : null);
+  async function eventsPage(tab) {
+    tab = ["past", "going", "mine"].includes(tab) && (me || tab === "past") ? tab : "upcoming";
+    const list = h("div", { cls: "list" }), q = h("input", { type: "search", placeholder: "Search events by name, place or city", autocapitalize: "none" });
+    const tabs = h("div", { cls: "tabs" }, [["", "Upcoming", "upcoming"], me && ["going", "Going", "going"], me && ["mine", "Hosting", "mine"], ["past", "Past", "past"]].filter(Boolean)
+      .map(([k, label, on]) => h("a", { href: "#/events" + (k ? "/" + k : ""), cls: tab === on ? "on" : "" }, label)));
+    let skip = 0;
+    async function load(reset) {
+      if (reset) { skip = 0; list.replaceChildren(); }
+      let d; try { d = await api(`/api/s/events?when=${tab}&skip=${skip}&q=${encodeURIComponent(q.value)}`); } catch (e) { return list.append(h("p", { cls: "msg bad", text: e.message })); }
+      skip += d.events.length;
+      list.append(...d.events.map(eventRow));
+      if (!list.children.length) list.append(h("div", { cls: "empty" }, h("p", { text: tab === "upcoming" ? "No upcoming events yet. Plan a queue drive or a meeting and invite people!" : "No events here." })));
+      if (d.more) { const b = h("button", { cls: "sbtn loadmore" }, "Show more"); b.onclick = () => { b.remove(); load(); }; list.append(b); }
+    }
+    let t = null; q.oninput = () => { clearTimeout(t); t = setTimeout(() => load(true), 350); };
+    show(h("div", { cls: "phead" }, h("h1", { text: "📅 Events" }), h("a", { cls: "sbtn main", href: me ? "#/e/new" : "#/login" }, "＋ Create event")),
+      h("p", { cls: "muted", text: "Queue drives, awareness walks, volunteer meetings and online meets. Tap Going or Interested, and the host can plan." }), tabs, q, list);
+    await load();
+  }
+  async function eventPage(id) {
+    let d; try { d = await api("/api/s/events/" + id); } catch (e) { return show(h("p", { cls: "empty" }, e.message, h("br"), h("a", { cls: "sbtn", href: "#/events" }, "All events"))); }
+    const e = d.event, link = location.origin + "/community#/e/" + e.id, m = msgBox();
+    const where = [e.place, e.city].filter(Boolean).join(", ");
+    const rsvp = h("div", { cls: "btns" });
+    const paint = () => {
+      rsvp.replaceChildren();
+      if (e.status !== "ok" || e.cancelled || e.over) return;
+      for (const [k, label] of [["going", "✓ Going"], ["interested", "★ Interested"]]) {
+        const b = h("button", { cls: "sbtn" + (e.my === k ? " main" : ""), type: "button" }, label);
+        b.onclick = async () => {
+          if (!me) { try { sessionStorage.setItem("qi_after_login", "#/e/" + e.id); } catch {} return needLogin("Please log in to answer this event."); }
+          try { Object.assign(e, (await api(`/api/s/events/${e.id}/rsvp`, { body: { kind: e.my === k ? "none" : k } })).event); paint(); counts.textContent = e.going + " going · " + e.interested + " interested"; } catch (er) { alertNote(er.message); }
+        };
+        rsvp.append(b);
+      }
+    };
+    paint();
+    const counts = h("div", { cls: "muted", text: e.going + " going · " + e.interested + " interested" });
+    const fmt = ms => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    const cal = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(e.title) + "&dates=" + fmt(e.starts_at) + "/" + fmt(e.ends_at || e.starts_at + 7200_000)
+      + "&details=" + encodeURIComponent((e.details ? e.details + "\n\n" : "") + link) + "&location=" + encodeURIComponent(where || e.link);
+    const tools = h("div", { cls: "btns" },
+      h("button", { cls: "sbtn", type: "button", onclick: () => share(e.title + " · " + when(e.starts_at), link) }, "↗ Invite / Share"),
+      !e.cancelled && !e.over && h("a", { cls: "sbtn", href: cal, target: "_blank", rel: "noopener" }, "📆 Add to calendar"),
+      where && h("a", { cls: "sbtn", href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(where), target: "_blank", rel: "noopener" }, "📍 Map"));
+    if (e.mine) {
+      tools.append(h("a", { cls: "sbtn dark", href: `#/e/${e.id}/edit` }, "Edit"));
+      menu(tools, [
+        !e.cancelled && ["Cancel event", async () => { if (!confirm("Cancel this event? Everyone who answered gets an alert.")) return; try { await api(`/api/s/events/${e.id}/cancel`, { body: {} }); route(); } catch (er) { alertNote(er.message); } }],
+        ["Delete event", async () => { if (!confirm("Delete this event forever?")) return; try { await api(`/api/s/events/${e.id}/delete`, { body: {} }); go("#/events/mine"); } catch (er) { alertNote(er.message); } }],
+      ]);
+    } else if (me) menu(tools, [["Report event", () => report("event", e.id)]]);
+    const people = d.people.filter(p => p.kind === "going");
+    show(h("p", {}, h("a", { cls: "sbtn", href: "#/events" }, "← Events")),
+      h("div", { cls: "card ev" },
+        e.cancelled && h("p", { cls: "note bad", text: "This event was cancelled by the host." }),
+        e.status === "pending" && h("p", { cls: "wait", text: "Only you can see this for now. The site owner checks some events before everyone sees them." }),
+        h("div", { cls: "row" }, calTile(e.starts_at), h("div", { cls: "grow" }, h("div", { cls: "muted", text: e.category + (e.over ? " · Over" : "") }), h("h1", { style: "margin:2px 0", text: e.title }))),
+        h("p", {}, "🕒 ", h("b", { text: when(e.starts_at) }), e.ends_at ? " to " + when(e.ends_at) : ""),
+        where && h("p", { text: "📍 " + where }),
+        e.link && h("p", {}, "🔗 ", h("a", { href: e.link, target: "_blank", rel: "noopener nofollow ugc", text: e.link.length > 60 ? e.link.slice(0, 60) + "…" : e.link })),
+        h("div", { cls: "row", style: "margin:8px 0" }, whoLink(e.host, "Host")),
+        e.details && h("div", { cls: "tx", style: "padding:0;margin:8px 0" }, richText(e.details)),
+        counts, rsvp, tools, m),
+      people.length > 0 && h("h2", { text: "Going" }),
+      people.length > 0 && h("div", { cls: "list" }, people.map(p => h("a", { cls: "li", href: "#/u/" + p.user.username }, avatar(p.user, "sm"), h("b", { text: p.user.name })))));
+  }
+  async function eventForm(id, pageHandle) {
+    if (!me) return needLogin("Please log in to create an event.");
+    let e = null, cats = ["Queue drive", "Awareness walk", "Volunteer meeting", "Cleanliness drive", "Online meet", "Training", "Other"];
+    if (id) { try { const d = await api("/api/s/events/" + id); e = d.event; cats = d.categories; } catch (er) { return show(h("p", { cls: "empty", text: er.message })); } if (!e.mine) return show(h("p", { cls: "empty", text: "Only the host can change this event." })); }
+    const m = msgBox(), v = k => (e ? e[k] || "" : "");
+    const f = h("form", { cls: "card" }, h("h1", { text: e ? "Edit event" : "📅 Create an event" }),
+      h("label", {}, "Event name", h("input", { name: "title", maxlength: 120, required: true, value: v("title"), placeholder: "For example: Queue drive at Dadar station" })),
+      h("label", {}, "Type", h("select", { name: "category" }, cats.map(c => h("option", { value: c, selected: e && e.category === c }, c)))),
+      h("label", {}, "Starts", h("input", { name: "starts", type: "datetime-local", required: true, value: localInput(e && e.starts_at) })),
+      h("label", {}, "Ends (optional)", h("input", { name: "ends", type: "datetime-local", value: localInput(e && e.ends_at) })),
+      h("label", {}, "Place", h("input", { name: "place", maxlength: 200, value: v("place"), placeholder: "For example: Dadar station, near ticket window, platform 1" })),
+      h("label", {}, "City", h("input", { name: "city", maxlength: 60, value: v("city"), placeholder: "For example: Mumbai" })),
+      h("label", {}, "Online meeting or map link (optional)", h("input", { name: "link", type: "url", maxlength: 500, value: v("link"), placeholder: "https://meet.google.com/…  or a Google Maps link" })),
+      h("label", {}, "Details", h("textarea", { name: "details", rows: 5, maxlength: 3000, placeholder: "What will happen, what to bring, whom to meet…" }, v("details"))),
+      pageHandle && h("p", { cls: "muted", text: "This event is made by your Page @" + pageHandle + ". The Page's followers get an alert." }),
+      !e && !pageHandle && h("p", { cls: "muted", text: "Your followers get an alert. Keep events peaceful and lawful: no protests that block roads or trains, and follow the Rules." }),
+      h("button", { cls: "btn" }, e ? "Save" : "Create event"), m);
+    f.onsubmit = async ev => {
+      ev.preventDefault(); say(m, "Please wait…", true);
+      const body = { title: f.title.value, category: f.category.value, starts_at: f.starts.value ? new Date(f.starts.value).getTime() : NaN, ends_at: f.ends.value ? new Date(f.ends.value).getTime() : null,
+        place: f.place.value, city: f.city.value, link: f.link.value, details: f.details.value, page: pageHandle || undefined };
+      try { const d = await api(e ? "/api/s/events/" + e.id : "/api/s/events", { body }); go("#/e/" + d.event.id); } catch (er) { say(m, er.message); }
+    };
+    show(f);
+  }
+
+  // ---------- Marketplace (like Facebook Marketplace) ----------
+  // Text and links only: photos stay on Google Photos / Drive etc. Qindia takes no payments and delivers nothing.
+  const price = p => (p == null ? "Ask for price" : p === 0 ? "Free" : "₹" + Number(p).toLocaleString("en-IN"));
+  const safety = () => h("div", { cls: "note safety" }, h("b", { text: "⚠ Stay safe" }),
+    h("ul", {}, h("li", { text: "Qindia does not sell anything, take payments or deliver. You deal directly with the other member, at your own risk." }),
+      h("li", { text: "Meet in a busy public place in daylight, check the item, then pay. Never pay an advance or a \"token amount\"." }),
+      h("li", { text: "Never scan a QR code or accept a UPI \"request money\" to RECEIVE money. Never share an OTP, PIN or password." }),
+      h("li", {}, "Report anything fake or suspicious. Cyber fraud? Call 1930 or visit ", h("a", { href: "https://cybercrime.gov.in", target: "_blank", rel: "noopener", text: "cybercrime.gov.in" }), ".")));
+  const itemTile = l => h("a", { cls: "mk", href: "#/m/" + l.id }, h("b", { cls: "pr", text: l.sold ? "Sold" : price(l.price) }), h("span", { cls: "ti", text: l.title }),
+    h("small", { text: l.place + " · " + ago(l.updated_at) }), l.status === "pending" && h("span", { cls: "tag", text: "Waiting" }), l.mine && l.expired && !l.sold && h("span", { cls: "tag", text: "Not shown (old)" }));
+  async function marketPage(tab) {
+    const mine = tab === "mine" && me;
+    const grid = h("div", { cls: "mkgrid" }), q = h("input", { type: "search", placeholder: "Search: cycle, books, sofa…", autocapitalize: "none" });
+    const place = h("input", { type: "search", placeholder: "Area or city", style: "flex:1 1 40%;width:auto;min-width:0" }), cat = h("select", { "aria-label": "Category", style: "flex:1 1 40%;width:auto;min-width:0" }, h("option", { value: "" }, "All categories"));
+    let skip = 0, first = true;
+    async function load(reset) {
+      if (reset) { skip = 0; grid.replaceChildren(); }
+      let d; try { d = await api(`/api/s/market?skip=${skip}&q=${encodeURIComponent(q.value)}&place=${encodeURIComponent(place.value)}&cat=${encodeURIComponent(cat.value)}${mine ? "&mine=1" : ""}`); }
+      catch (e) { return grid.append(h("p", { cls: "msg bad", text: e.message })); }
+      if (first) { first = false; d.categories.forEach(c => cat.append(h("option", { value: c }, c))); }
+      skip += d.items.length;
+      grid.append(...d.items.map(itemTile));
+      if (!grid.children.length) grid.append(h("p", { cls: "empty", text: mine ? "You have not listed anything yet." : "Nothing found. List something you want to sell or give away!" }));
+      if (d.more) { const b = h("button", { cls: "sbtn loadmore" }, "Show more"); b.onclick = () => { b.remove(); load(); }; grid.append(b); }
+    }
+    let t = null; q.oninput = place.oninput = () => { clearTimeout(t); t = setTimeout(() => load(true), 350); }; cat.onchange = () => load(true);
+    show(h("div", { cls: "phead" }, h("h1", { text: "🛒 Marketplace" }), h("a", { cls: "sbtn main", href: me ? "#/m/new" : "#/login" }, "＋ Sell")),
+      h("p", { cls: "muted", text: "Buy, sell or give away things near you. Free for everyone, no commission." }),
+      me && h("div", { cls: "tabs" }, h("a", { href: "#/market", cls: mine ? "" : "on" }, "Browse"), h("a", { href: "#/market/mine", cls: mine ? "on" : "" }, "My listings")),
+      !mine && h("div", { cls: "row", style: "gap:6px;flex-wrap:wrap" }, q, place, cat), grid);
+    await load();
+  }
+  async function itemPage(id) {
+    let d; try { d = await api("/api/s/market/" + id); } catch (e) { return show(h("p", { cls: "empty" }, e.message, h("br"), h("a", { cls: "sbtn", href: "#/market" }, "Marketplace"))); }
+    const l = d.item, link = location.origin + "/community#/m/" + l.id;
+    const btns = h("div", { cls: "btns" });
+    if (l.mine) {
+      const sold = h("button", { cls: "sbtn main", type: "button" }, l.sold ? "Mark as available" : "✓ Mark as sold");
+      sold.onclick = async () => { try { await api("/api/s/market/" + l.id, { body: { sold: !l.sold } }); route(); } catch (e) { alertNote(e.message); } };
+      btns.append(sold, h("a", { cls: "sbtn dark", href: `#/m/${l.id}/edit` }, "Edit"));
+      menu(btns, [["Move to top (renew)", async () => { try { await api("/api/s/market/" + l.id, { body: { renew: true } }); alertNote("Done. It shows at the top again for 60 days."); } catch (e) { alertNote(e.message); } }],
+        ["Delete", async () => { if (!confirm("Delete this listing?")) return; try { await api(`/api/s/market/${l.id}/delete`, { body: {} }); go("#/market/mine"); } catch (e) { alertNote(e.message); } }]]);
+    } else {
+      const msg = h("button", { cls: "sbtn main", type: "button" }, "💬 Message seller");
+      msg.onclick = () => {
+        if (!me) { try { sessionStorage.setItem("qi_after_login", "#/m/" + l.id); } catch {} return needLogin("Please log in to message the seller."); }
+        try { sessionStorage.setItem("qi_chat_draft:" + l.seller.username, "Hi, is \"" + l.title + "\" still available? " + link); } catch {}
+        go("#/chat/" + l.seller.username);
+      };
+      if (!l.sold) btns.append(msg);
+      if (me) menu(btns, [["Report listing", () => report("listing", l.id)]]);
+    }
+    btns.append(h("button", { cls: "sbtn", type: "button", onclick: () => share(l.title + " · " + price(l.price), link) }, "↗ Share"));
+    show(h("p", {}, h("a", { cls: "sbtn", href: "#/market" }, "← Marketplace")),
+      h("div", { cls: "card" },
+        l.status === "pending" && h("p", { cls: "wait", text: "Only you can see this for now. The site owner checks some listings before everyone sees them." }),
+        l.sold && h("p", { cls: "note", text: "This item is sold." }),
+        h("h1", { style: "margin:0 0 4px", text: l.title }), h("div", { cls: "mkprice", text: price(l.price) }),
+        h("p", { cls: "muted", text: [l.category, l.condition !== "not applicable" && "Condition: " + l.condition, "📍 " + l.place, "Listed " + ago(l.created_at)].filter(Boolean).join(" · ") }),
+        l.link && h("p", {}, h("a", { cls: "sbtn", href: l.link, target: "_blank", rel: "noopener nofollow ugc" }, "📷 See photos (opens another website)")),
+        l.details && h("div", { cls: "tx", style: "padding:0;margin:8px 0" }, richText(l.details)),
+        h("div", { cls: "row", style: "margin:10px 0" }, whoLink(l.seller, "Seller · joined " + new Date(l.seller.joined).toLocaleDateString("en-IN", { month: "short", year: "numeric" }))),
+        btns),
+      safety());
+  }
+  async function itemForm(id) {
+    if (!me) return needLogin("Please log in to sell something.");
+    let l = null, cats = [], conds = [];
+    try { const d = await api(id ? "/api/s/market/" + id : "/api/s/market?mine=1"); l = d.item || null; cats = d.categories; conds = d.conditions; } catch (er) { return show(h("p", { cls: "empty", text: er.message })); }
+    if (l && !l.mine) return show(h("p", { cls: "empty", text: "Only the seller can change this." }));
+    const m = msgBox(), v = k => (l ? (l[k] == null ? "" : String(l[k])) : "");
+    const f = h("form", { cls: "card" }, h("h1", { text: l ? "Edit listing" : "🛒 Sell or give away" }),
+      h("label", {}, "What are you selling?", h("input", { name: "title", maxlength: 100, required: true, value: v("title"), placeholder: "For example: Hero cycle, 2 years old" })),
+      h("label", {}, "Price in ₹ (leave empty for \"Ask for price\")", h("input", { name: "price", inputmode: "numeric", maxlength: 12, value: v("price"), placeholder: "For example: 1500" })),
+      h("label", {}, "Category", h("select", { name: "category" }, cats.map(c => h("option", { value: c, selected: l && l.category === c }, c)))),
+      h("label", {}, "Condition", h("select", { name: "condition" }, conds.map(c => h("option", { value: c, selected: l ? l.condition === c : c === "used" }, c[0].toUpperCase() + c.slice(1))))),
+      h("label", {}, "Area and city", h("input", { name: "place", maxlength: 80, required: true, value: v("place"), placeholder: "For example: Dadar West, Mumbai" })),
+      h("label", {}, "Details", h("textarea", { name: "details", rows: 5, maxlength: 3000, placeholder: "Size, age, any faults, when buyers can see it…" }, v("details"))),
+      h("label", {}, "Link to photos (optional)", h("input", { name: "link", type: "url", maxlength: 500, value: v("link"), placeholder: "https://photos.app.goo.gl/…" })),
+      h("p", { cls: "muted", text: "Qindia does not keep photos. Put them in Google Photos or Google Drive, tap Share, then Copy link, and paste it above. Do not write your phone number: buyers message you here." }),
+      h("p", { cls: "muted", text: "Not allowed: weapons, drugs, alcohol, tobacco, medicines, railway or other tickets, lottery, crypto or loans, ID documents and SIM cards, fake or copied goods, animals, and adult services." }),
+      h("button", { cls: "btn" }, l ? "Save" : "Post listing"), m);
+    f.onsubmit = async ev => {
+      ev.preventDefault(); say(m, "Please wait…", true);
+      const body = { title: f.title.value, price: f.price.value, category: f.category.value, condition: f.condition.value, place: f.place.value, details: f.details.value, link: f.link.value };
+      try { const d = await api(l ? "/api/s/market/" + l.id : "/api/s/market", { body }); go("#/m/" + d.item.id); } catch (er) { say(m, er.message); }
+    };
+    show(f);
+  }
+
   async function route() {
     clearInterval(timer); timer = null; clearTimeout(storyTimer);
     const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
     const [a, b, c] = parts;
-    const nav = { "": "home", following: "home", all: "home", pages: "home", pg: "home", share: "home", search: "search", reels: "reels", watch: "reels", live: "reels", v: "reels", new: "new", chats: "chats", chat: "chats", groups: "chats", g: "chats", join: "chats", status: "home", notifs: "notifs", me: "me", login: "me", signup: "me", recover: "me" }[a || ""] || (a === "u" && me && b === me.username ? "me" : "");
+    const nav = { "": "home", following: "home", all: "home", pages: "home", pg: "home", events: "home", e: "home", market: "home", m: "home", share: "home", search: "search", reels: "reels", watch: "reels", live: "reels", v: "reels", new: "new", chats: "chats", chat: "chats", groups: "chats", g: "chats", join: "chats", status: "home", notifs: "notifs", me: "me", login: "me", signup: "me", recover: "me" }[a || ""] || (a === "u" && me && b === me.username ? "me" : "");
     document.querySelectorAll("[data-nav]").forEach(x => x.classList.toggle("on", x.dataset.nav === nav));
     window.scrollTo(0, 0);
     switch (a || "") {
@@ -1468,6 +1701,10 @@
       case "groups": return groupsPage();
       case "g": return b === "new" ? newGroupPage() : c === "info" ? groupInfoPage(Number(b)) : groupPage(Number(b));
       case "join": return joinPage(b);
+      case "events": return eventsPage(b);
+      case "e": return b === "new" ? eventForm(null, c) : c === "edit" ? eventForm(Number(b)) : eventPage(Number(b));
+      case "market": return marketPage(b);
+      case "m": return b === "new" ? itemForm() : c === "edit" ? itemForm(Number(b)) : itemPage(Number(b));
       case "live": return b === "new" ? goLivePage(c) : b ? livePage(Number(b)) : livesPage();
       case "status": return b === "new" ? storyComposer() : storyPage(b);
       case "me": return !me ? needLogin() : b === "edit" ? editPage() : b === "settings" ? settingsPage() : go("#/u/" + me.username);
