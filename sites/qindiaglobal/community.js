@@ -1,6 +1,6 @@
 // Q India Community: the page at qindiaglobal.com/community. One page; the part after # picks the screen:
 // #/ feed · #/new · #/p/<id> post · #/u/<username> profile · #/search · #/chats · #/chat/<username> · #/notifs · #/me · #/login · #/signup · #/recover
-// #/watch · #/watch/popular · #/watch/subs · #/watch/u/<username> · #/watch/pg/<handle> · #/v/<id> (Watch) · #/pages · #/pages/new · #/pg/<handle> · #/pg/<handle>/edit (Pages) · #/share/<post id> · #/reels (short videos) · #/status/new · #/status/<username> (Status / Stories) · #/groups · #/g/new · #/g/<id> · #/g/<id>/info · #/join/<code> (group chats)
+// #/watch · #/watch/popular · #/watch/subs · #/watch/u/<username> · #/watch/pg/<handle> · #/v/<id> (Watch) · #/pages · #/pages/new · #/pg/<handle> · #/pg/<handle>/edit (Pages) · #/share/<post id> · #/shorts · #/shorts/<id> · #/shorts/u/<username> · #/shorts/pg/<handle> · #/shorts/new · #/shorts/<id>/edit (Shorts; #/reels opens Shorts) · #/status/new · #/status/<username> (Status / Stories) · #/groups · #/g/new · #/g/<id> · #/g/<id>/info · #/join/<code> (group chats)
 // #/events · #/events/going|mine|past · #/e/new · #/e/new/<page handle> · #/e/<id> · #/e/<id>/edit (Events) · #/market · #/market/mine · #/m/new · #/m/<id> · #/m/<id>/edit (Marketplace)
 (function () {
   "use strict";
@@ -64,7 +64,10 @@
   // Facebook videos and lives play through Facebook's own player; the link below opens the Facebook app.
   const fbFrame = (url, cls = "pic yt") => h("div", { cls }, h("iframe", { src: "https://www.facebook.com/plugins/video.php?show_text=false&href=" + encodeURIComponent(url), title: "Facebook video", loading: "lazy",
     allow: "autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen", allowfullscreen: true }));
-  const playerOf = (v, cls) => v.yt ? ytFrame(v.yt, cls) : v.fb ? fbFrame(v.fb, cls) : null;
+  // Instagram Reels play through Instagram's own player.
+  const igFrame = (code, cls = "pic yt") => h("div", { cls: cls + " ig" }, h("iframe", { src: "https://www.instagram.com/reel/" + code + "/embed/", title: "Instagram video", loading: "lazy",
+    allow: "autoplay; encrypted-media; picture-in-picture; fullscreen", allowfullscreen: true }));
+  const playerOf = (v, cls) => v.yt ? ytFrame(v.yt, cls) : v.fb ? fbFrame(v.fb, cls) : v.ig ? igFrame(v.ig, cls) : null;
   const liveTag = v => v.live ? h("span", { cls: "livetag", text: "🔴 LIVE" }) : null;
   const ytThumb = id => "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
   const msgBox = () => h("p", { cls: "msg" });
@@ -379,6 +382,7 @@
     const head = h("div", { cls: "row ph" }, whoLink(p.user, ago(p.created_at)));
     menu(head, [
       ["Copy link", () => navigator.clipboard && navigator.clipboard.writeText(link).then(() => alertNote("Link copied."))],
+      p.mine && p.short && ["Edit Short", () => go("#/shorts/" + p.id + "/edit")],
       p.mine && ["Delete post", async () => { if (!confirm("Delete this post?")) return; try { await api(`/api/s/posts/${p.id}/delete`, { body: {} }); full ? go("#/") : card.remove(); } catch (e) { alertNote(e.message); } }],
       !p.mine && ["Report post", () => report("post", p.id)],
     ]);
@@ -388,9 +392,10 @@
       p.photo && h("img", { cls: "pic", src: p.photo, alt: "Photo shared by " + p.user.name, loading: "lazy" }),
       p.video && videoEl(p.video, { cls: "pic vid", poster: p.poster || null }),
       p.video && p.status === "ok" && h("a", { cls: "watchlink", href: "#/v/" + p.id }, "▶ Open in Watch" + (p.duration ? " · " + dur(p.duration) : "") + " · " + views(p.views)),
-      !p.video && (p.yt || p.fb) && playerOf(p),
+      !p.video && (p.yt || p.fb || p.ig) && playerOf(p, p.short ? "pic yt vert" : undefined),
       !p.video && p.live && p.status === "ok" && h("a", { cls: "watchlink live", href: "#/live/" + p.id }, "🔴 LIVE now · Watch with live chat"),
-      !p.video && !p.live && (p.yt || p.fb) && p.status === "ok" && h("a", { cls: "watchlink", href: "#/v/" + p.id }, "▶ Open in Watch · " + views(p.views)),
+      p.short && h("a", { cls: "watchlink", href: "#/shorts/" + p.id }, "📱 Open in Shorts · " + views(p.views)),
+      !p.short && !p.video && !p.live && (p.yt || p.fb) && p.status === "ok" && h("a", { cls: "watchlink", href: "#/v/" + p.id }, "▶ Open in Watch · " + views(p.views)),
       p.shared && sharedBox(p.shared),
       p.status === "ok" && h("div", { cls: "rrow" }, rx.sum),
       h("div", { cls: "acts" }, likeBtn, rx.pick, full ? h("span", { cls: "muted", style: "flex:1;text-align:center;padding:8px", text: "💬 " + p.comments }) : h("a", { href: "#/p/" + p.id }, "💬 " + (p.comments || "") + " Comment"), share));
@@ -446,7 +451,7 @@
           const rm = h("button", { type: "button", cls: "sbtn" }, "✕ Remove"); rm.onclick = () => { video = null; file = null; prev.hidden = true; prev.replaceChildren(); };
           prev.replaceChildren(h("video", { src: URL.createObjectURL(fl), controls: true, playsinline: true, muted: true, style: "max-width:100%;max-height:300px;border-radius:12px;display:block" }), rm);
         } catch (e) { prev.replaceChildren(h("p", { cls: "msg bad", text: e.message })); video = null; }
-      }), h("a", { cls: "sbtn", href: page ? "#/live/new/" + page.handle : "#/live/new" }, "🔴 Go live"), h("span", { cls: "grow" }), h("button", { cls: "btn" }, "Post")), m);
+      }), h("a", { cls: "sbtn", href: page ? "#/shorts/new/" + page.handle : "#/shorts/new" }, "📱 Short"), h("a", { cls: "sbtn", href: page ? "#/live/new/" + page.handle : "#/live/new" }, "🔴 Go live"), h("span", { cls: "grow" }), h("button", { cls: "btn" }, "Post")), m);
     f.onsubmit = async e => {
       e.preventDefault();
       if (file && !photo && !video) return say(m, "Please wait until the photo or video is ready.");
@@ -480,7 +485,7 @@
     const top = me ? composer(p => list.prepend(postCard(p))) : h("div", { cls: "card" }, h("h1", { text: "Q India Community" }),
       h("p", { text: "Share posts and photos, follow people, and message friends privately. Free for everyone, always." }),
       h("p", {}, h("a", { cls: "btn", href: "#/signup" }, "Create free account"), " ", h("a", { cls: "sbtn", href: "#/login" }, "Log in")));
-    const quick = h("div", { cls: "quick" }, h("a", { href: "#/events" }, "📅 Events"), h("a", { href: "#/market" }, "🛒 Marketplace"), me && h("a", { href: "#/groups" }, "👥 Groups"), me && h("a", { href: "#/pages" }, "📄 Pages"));
+    const quick = h("div", { cls: "quick" }, h("a", { href: "#/shorts" }, "📱 Shorts"), h("a", { href: "#/events" }, "📅 Events"), h("a", { href: "#/market" }, "🛒 Marketplace"), me && h("a", { href: "#/groups" }, "👥 Groups"), me && h("a", { href: "#/pages" }, "📄 Pages"));
     show(rulesNote(), liveBar(), me && storyBar(), quick, top, tabs, list);
     await loadMore(list, b => `/api/s/feed?tab=${tab}&before=${b}`, d => d.posts.map(p => postCard(p)),
       tab === "following" ? h("div", { cls: "empty" }, h("p", { text: "Nothing here yet. Follow people to see their posts, or look at everyone's posts." }), h("a", { cls: "sbtn", href: "#/all" }, "See everyone"), " ", h("a", { cls: "sbtn", href: "#/search" }, "Find people"))
@@ -562,6 +567,7 @@
         me && ["Block", async () => { if (!confirm("Block @" + u.username + "? They will not be able to message you or see your posts.")) return; await api(`/api/s/users/${u.username}/block`, { body: {} }).catch(() => {}); route(); }],
       ]);
     }
+    btns.append(h("a", { cls: "sbtn", href: "#/shorts/u/" + u.username }, "📱 Shorts"));
     if (mediaOn()) btns.append(h("a", { cls: "sbtn", href: "#/watch/u/" + u.username }, "▶ Videos"));
     const head = h("div", { cls: "card prof" }, avatar(u, "big"), h("h1", { text: u.name }), h("div", { cls: "muted", text: "@" + u.username + (u.city ? " · " + u.city : "") + (u.followsMe && !u.me ? " · follows you" : "") }),
       u.bio && h("p", { cls: "bio" }, richText(u.bio)),
@@ -827,6 +833,7 @@
       btns.append(fb);
       menu(btns, [["Report Page", () => report("page", pg.id)]]);
     }
+    btns.append(h("a", { cls: "sbtn", href: "#/shorts/pg/" + pg.handle }, "📱 Shorts"));
     if (mediaOn()) btns.append(h("a", { cls: "sbtn", href: "#/watch/pg/" + pg.handle }, "▶ Videos"));
     const link = location.origin + "/community#/pg/" + pg.handle;
     btns.append(h("button", { cls: "sbtn", type: "button", onclick: () => navigator.share ? navigator.share({ title: pg.name, url: link }).catch(() => {}) : window.open("https://wa.me/?text=" + encodeURIComponent(pg.name + " on Q India Community: " + link), "_blank") }, "↗ Share"));
@@ -848,7 +855,7 @@
   const videoTile = v => h("a", { cls: "vt", href: "#/v/" + v.id },
     h("span", { cls: "thumb" }, liveTag(v), !v.video && v.fb && !v.yt ? h("span", { cls: "fbthumb", text: "f" }) : !v.video && v.yt ? h("img", { src: ytThumb(v.yt), alt: "", loading: "lazy" }) : v.poster ? h("img", { src: v.poster, alt: "", loading: "lazy" }) : h("video", { src: v.video + "#t=0.5", preload: "metadata", muted: true, playsinline: true }), v.duration > 0 && h("i", { text: dur(v.duration) })),
     h("span", { cls: "row", style: "align-items:flex-start" }, avatar(v.user, "sm"), h("span", { cls: "grow" }, h("b", { text: titleOf(v) }), h("small", { cls: "muted", text: v.user.name + " · " + views(v.views) + " · " + ago(v.created_at) }))));
-  const watchTabs = on => h("div", { cls: "tabs" }, [mediaOn() && ["#/reels", "Reels", "reels"], ["#/live", "🔴 Live", "live"], ["#/watch", "Latest", "latest"], ["#/watch/popular", "Popular", "popular"], me && ["#/watch/subs", "Subscriptions", "subs"]].filter(Boolean)
+  const watchTabs = on => h("div", { cls: "tabs" }, [["#/shorts", "Shorts", "shorts"], ["#/live", "🔴 Live", "live"], ["#/watch", "Latest", "latest"], ["#/watch/popular", "Popular", "popular"], me && ["#/watch/subs", "Subscriptions", "subs"]].filter(Boolean)
     .map(([href, label, k]) => h("a", { href, cls: on === k ? "on" : "" }, label)));
   async function watchPage(a, b) {
     const sort = a === "popular" || a === "subs" ? a : "latest";
@@ -988,48 +995,185 @@
     return wrap;
   }
 
-  // ---------- Reels: short videos, one screen each ----------
-  async function reelsPage() {
-    const list = h("div", { cls: "reels" });
-    const top = h("div", {}, watchTabs("reels"));
-    show(top, list);
-    // Fill the screen between the title and the menu bar at the bottom.
-    const fit = () => { if (!view.contains(list)) return removeEventListener("resize", fit); list.style.height = Math.max(360, innerHeight - list.getBoundingClientRect().top - window.scrollY - document.getElementById("nav").offsetHeight - 8) + "px"; };
-    fit(); addEventListener("resize", fit);
-    let muted = true, seen = new Set();
-    const io = new IntersectionObserver(es => es.forEach(e => { const v = e.target; if (e.isIntersecting) { v.muted = muted; v.play().catch(() => {}); } else v.pause(); }), { threshold: 0.6 });
-    const reel = p => {
-      const v = h("video", { src: p.video, playsinline: true, loop: true, muted: true, preload: "metadata" });
-      v.onclick = () => { muted = !muted; list.querySelectorAll("video").forEach(x => { x.muted = muted; }); sound.textContent = muted ? "🔇" : "🔊"; };
-      const sound = h("span", { cls: "snd", text: "🔇" });
-      const like = h("button", { type: "button", cls: p.liked ? "on" : "" }, "♥", h("small", { text: p.likes || "" }));
-      like.onclick = async () => {
-        if (!me) return needLogin("Please log in to like videos.");
-        try { const d = await api(`/api/s/posts/${p.id}/like`, { body: { like: !p.liked } }); p.liked = d.liked; p.likes = d.likes; like.className = p.liked ? "on" : ""; like.lastChild.textContent = p.likes || ""; } catch (e) { alertNote(e.message); }
+  // ---------- Shorts (like YouTube Shorts): short vertical videos, one screen each, swipe up for the next ----------
+  // Members paste the link of a short video they put on YouTube, Instagram or Facebook; it plays here through that
+  // site's own player (no video is kept on our server). Short videos uploaded before the Community became text only still play.
+  const YT_ID = /(?:youtube\.com\/(?:watch\?(?:\S*?&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/;
+  const IG_ID = /instagram\.com\/(?:[A-Za-z0-9_.]+\/)?(?:reels?|p)\/([A-Za-z0-9_-]{5,40})/;
+  const FB_VID = /(?:facebook\.com\/(?:[^\s\/?#]+\/videos\/|watch\/?\?v=|reel\/|video\.php\?v=)|fb\.watch\/)/;
+  const shortLinkKind = s => YT_ID.test(s) ? "YouTube" : IG_ID.test(s) ? "Instagram" : FB_VID.test(s) ? "Facebook" : "";
+  // The player for one Short, made only when it is on screen (and removed when it leaves, which stops it).
+  function shortPlayer(p) {
+    const frame = (src, title, allow) => h("iframe", { src, title, allow, allowfullscreen: true, referrerpolicy: "strict-origin-when-cross-origin" });
+    if (p.yt) return frame("https://www.youtube-nocookie.com/embed/" + p.yt + "?autoplay=1&mute=1&playsinline=1&loop=1&rel=0&playlist=" + p.yt, "YouTube Short", "autoplay; accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen");
+    if (p.ig) return frame("https://www.instagram.com/reel/" + p.ig + "/embed/", "Instagram Reel", "autoplay; encrypted-media; picture-in-picture; fullscreen");
+    if (p.fb) return frame("https://www.facebook.com/plugins/video.php?show_text=false&autoplay=1&mute=1&href=" + encodeURIComponent(p.fb), "Facebook Reel", "autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen");
+    if (p.video) { const v = h("video", { src: p.video, playsinline: true, loop: true, muted: true, autoplay: true, controls: true, preload: "metadata", poster: p.poster || null }); v.play().catch(() => {}); return v; }
+    return h("p", { cls: "muted", text: "This video cannot be shown." });
+  }
+  const shortLink = id => location.origin + "/community#/shorts/" + id;
+  function shareShort(p) {
+    const link = shortLink(p.id), text = (p.caption || "A Short on Q India Community").slice(0, 100);
+    if (navigator.share) return navigator.share({ title: "Q India Community", text, url: link }).catch(() => {});
+    window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + link), "_blank", "noopener");
+  }
+  // Comments on a Short, in a sheet over the video (like YouTube).
+  async function shortComments(p, countEl) {
+    document.querySelector(".ssheet")?.remove();
+    const list = h("div", { cls: "slist" }, h("p", { cls: "muted", text: "Loading…" }));
+    const close = h("button", { type: "button", cls: "sbtn", "aria-label": "Close" }, "✕");
+    const sheet = h("div", { cls: "ssheet", role: "dialog", "aria-label": "Comments" }, h("div", { cls: "row" }, h("b", { cls: "grow", text: "Comments" }), close), list);
+    close.onclick = () => sheet.remove();
+    const paint = d => list.replaceChildren(...(d.comments.length ? d.comments.map(c => h("div", { cls: "cm" }, h("a", { cls: "row who", href: "#/u/" + c.user.username }, avatar(c.user, "sm"), h("b", { text: c.user.name }), h("small", { cls: "muted", text: ago(c.created_at) })),
+      h("div", { cls: "tx" }, richText(c.text)), c.status === "pending" && h("small", { cls: "muted", text: "Only you can see this for now." }))) : [h("p", { cls: "muted", text: "No comments yet. Be the first!" })]));
+    if (me) {
+      const ta = h("input", { name: "text", maxlength: 1000, placeholder: "Add a comment…", "aria-label": "Comment", autocomplete: "off" });
+      const f = h("form", { cls: "row" }, ta, h("button", { cls: "btn" }, "Send"));
+      f.onsubmit = async e => {
+        e.preventDefault(); const t = ta.value.trim(); if (!t) return;
+        try { await api(`/api/s/posts/${p.id}/comments`, { body: { text: t } }); ta.value = ""; const d = await api("/api/s/posts/" + p.id); paint(d); p.comments = d.post.comments; countEl.textContent = p.comments || ""; list.scrollTop = list.scrollHeight; } catch (err) { alertNote(err.message); }
       };
-      const shareB = h("button", { type: "button" }, "↗", h("small", { text: "Share" }));
-      shareB.onclick = () => { const link = location.origin + "/community#/p/" + p.id; navigator.share ? navigator.share({ title: "Q India Community", url: link }).catch(() => {}) : window.open("https://wa.me/?text=" + encodeURIComponent(link), "_blank", "noopener"); };
-      const side = h("div", { cls: "side" }, like, h("a", { href: "#/p/" + p.id }, "💬", h("small", { text: p.comments || "" })), shareB);
-      menu(side, [!p.mine && ["Report video", () => report("post", p.id)], p.mine && ["Open post", () => go("#/p/" + p.id)]]);
-      const cap = h("div", { cls: "cap" }, h("a", { href: "#/u/" + p.user.username, cls: "row who" }, avatar(p.user, "sm"), h("b", { text: p.user.name })), p.text && h("p", {}, richText(p.text)),
-        p.status === "pending" && h("small", { text: "Only you can see this until the site owner checks it." }));
-      io.observe(v);
-      return h("div", { cls: "reel" }, v, sound, side, cap);
+      sheet.append(f);
+    } else sheet.append(h("p", { cls: "muted" }, h("a", { href: "#/login" }, "Log in"), " to comment."));
+    document.body.append(sheet);
+    try { paint(await api("/api/s/posts/" + p.id)); } catch (e) { list.replaceChildren(h("p", { cls: "msg bad", text: e.message })); }
+  }
+  // #/shorts (everyone) · #/shorts/<id> (start with this one) · #/shorts/u/<username> · #/shorts/pg/<handle> (one channel)
+  async function shortsPage(start, chanKind, chanName) {
+    const list = h("div", { cls: "reels shorts" });
+    const chanQ = chanKind === "u" ? "&user=" + encodeURIComponent(chanName) : chanKind === "pg" ? "&page=" + encodeURIComponent(chanName) : "";
+    const top = chanQ ? h("div", { cls: "row", style: "margin:8px 0" }, h("a", { cls: "sbtn", href: (chanKind === "pg" ? "#/pg/" : "#/u/") + chanName }, "←"), h("h1", { cls: "grow", style: "margin:0", text: "Shorts" }))
+      : h("div", {}, watchTabs("shorts"));
+    const add = me ? h("a", { cls: "sbtn main", href: "#/shorts/new" }, "＋ Add a Short") : h("a", { cls: "sbtn", href: "#/signup" }, "Join to add Shorts");
+    show(top, h("p", { style: "margin:6px 0" }, add), list);
+    const fit = () => { if (!view.contains(list)) return removeEventListener("resize", fit); list.style.height = Math.max(380, innerHeight - list.getBoundingClientRect().top - window.scrollY - document.getElementById("nav").offsetHeight - 8) + "px"; };
+    fit(); addEventListener("resize", fit);
+    const seen = new Set();
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      const item = e.target, slot = item.querySelector(".sframe");
+      if (e.isIntersecting) {
+        if (!slot.firstChild) slot.append(shortPlayer(item._p));
+        if (!item._viewed && item._p.status === "ok") { item._viewed = true; api(`/api/s/shorts/${item._p.id}/view`, { body: {} }).catch(() => {}); }
+      } else slot.replaceChildren();
+    }), { root: list, threshold: 0.6 });
+    const item = p => {
+      const slot = h("div", { cls: "sframe" });
+      // Reaction: tap for 👍, hold (or tap 😊) to pick another feeling.
+      const rcount = h("small", { text: p.likes || "" }), remo = h("span");
+      const rpaint = () => { remo.textContent = p.reaction ? (REACT[p.reaction] || REACT.like)[0] : "👍"; rb.className = p.reaction ? "on" : ""; rcount.textContent = p.likes || ""; };
+      const rb = h("button", { type: "button", "aria-label": "React" }, remo, rcount);
+      const send = async (on, kind) => {
+        if (!me) return needLogin("Please log in to react to Shorts.");
+        try { Object.assign(p, await api(`/api/s/posts/${p.id}/like`, { body: { like: on, reaction: kind } })); rpaint(); } catch (e) { alertNote(e.message); }
+      };
+      const picker = () => {
+        if (!me) return needLogin("Please log in to react to Shorts.");
+        side.querySelector(".reacts")?.remove();
+        const bar = h("div", { cls: "reacts", role: "menu" }, Object.entries(REACT).map(([k, [emo, label]]) => h("button", { type: "button", cls: p.reaction === k ? "on" : "", title: label, "aria-label": label, onclick: ev => { ev.stopPropagation(); bar.remove(); send(true, k); } }, emo)));
+        side.append(bar); setTimeout(() => document.addEventListener("click", () => bar.remove(), { once: true }));
+      };
+      let press = null, held = false;
+      rb.onpointerdown = () => { held = false; press = setTimeout(() => { held = true; picker(); }, 450); };
+      rb.onpointerup = rb.onpointerleave = rb.onpointercancel = () => clearTimeout(press);
+      rb.oncontextmenu = e => e.preventDefault();
+      rb.onclick = e => { e.stopPropagation(); if (held) { held = false; return; } send(!p.reaction, p.reaction ? undefined : "like"); };
+      const pk = h("button", { type: "button", cls: "rpk", "aria-label": "Choose a reaction" }, "😊");
+      pk.onclick = e => { e.stopPropagation(); picker(); };
+      const ccount = h("small", { text: p.comments || "" });
+      const cb = h("button", { type: "button", "aria-label": "Comments" }, "💬", ccount);
+      cb.onclick = () => shortComments(p, ccount);
+      const sb = h("button", { type: "button", "aria-label": "Share" }, "↗", h("small", { text: "Share" }));
+      sb.onclick = () => shareShort(p);
+      // Next / previous: a finger on a video player moves the player, not the page, so these buttons always work.
+      const nb = h("button", { type: "button", "aria-label": "Next video" }, "⌄", h("small", { text: "Next" }));
+      nb.onclick = () => list.scrollBy({ top: list.clientHeight, behavior: "smooth" });
+      const side = h("div", { cls: "side" }, rb, pk, cb, sb, nb);
+      rpaint();
+      const el = h("div", { cls: "reel short" }, slot);
+      menu(side, [
+        ["Copy link", () => navigator.clipboard && navigator.clipboard.writeText(shortLink(p.id)).then(() => alertNote("Link copied."))],
+        ["Open as post", () => go("#/p/" + p.id)],
+        p.mine && p.short && ["Edit", () => go("#/shorts/" + p.id + "/edit")],
+        p.mine && ["Delete", async () => { if (!confirm("Delete this Short?")) return; try { await api(`/api/s/posts/${p.id}/delete`, { body: {} }); io.unobserve(el); el.remove(); } catch (e) { alertNote(e.message); } }],
+        !p.mine && ["Report", () => report("post", p.id)],
+      ]);
+      let fol = null;
+      if (!p.mine && (p.user.page || p.user.username !== (me && me.username))) {
+        fol = h("button", { type: "button", cls: "sfol" + (p.following ? " on" : "") }, p.following ? "Following" : "Follow");
+        fol.onclick = async () => {
+          if (!me) return needLogin("Please log in to follow.");
+          try { await api((p.user.page ? "/api/s/pages/" : "/api/s/users/") + p.user.username + "/follow", { body: { follow: !p.following } }); p.following = !p.following;
+            list.querySelectorAll(".sfol").forEach(b => { const q = b.closest(".reel")._p; if (q.user.username === p.user.username && !!q.user.page === !!p.user.page) { q.following = p.following; b.textContent = p.following ? "Following" : "Follow"; b.className = "sfol" + (p.following ? " on" : ""); } });
+          } catch (e) { alertNote(e.message); }
+        };
+      }
+      const src = p.yt ? ["YouTube", "https://youtube.com/shorts/" + p.yt] : p.ig ? ["Instagram", "https://www.instagram.com/reel/" + p.ig + "/"] : p.fb ? ["Facebook", p.fb] : null;
+      const cap = h("div", { cls: "cap" },
+        h("div", { cls: "row" }, h("a", { href: (p.user.page ? "#/shorts/pg/" : "#/shorts/u/") + p.user.username, cls: "row who" }, avatar(p.user, "sm"), h("b", { text: p.user.name })), fol),
+        p.caption && h("p", {}, richText(p.caption)),
+        h("small", {}, views(p.views) + " · " + ago(p.created_at), src && " · ", src && h("a", { href: src[1], target: "_blank", rel: "noopener nofollow ugc" }, "Open in " + src[0])),
+        p.status === "pending" && h("small", { cls: "swait", text: "Only you can see this until the site owner checks it." }));
+      el.append(side, cap); el._p = p;
+      io.observe(el);
+      return el;
     };
-    let before = 2 ** 53, busy = false, done = false;
+    let before = 2 ** 53, busy = false, done = false, first = true;
     const more = async () => {
       if (busy || done) return; busy = true;
       try {
-        const d = await api("/api/s/reels?before=" + before);
-        d.posts.filter(p => !seen.has(p.id)).forEach(p => { seen.add(p.id); list.append(reel(p)); });
-        if (d.posts.length) before = Math.min(...d.posts.map(p => p.id));
-        done = !d.more;
-        if (!list.children.length) list.replaceWith(h("div", { cls: "empty" }, h("p", { text: mediaOn() ? "No videos yet. Be the first to share a short video of a good queue!" : "No videos here. The Community is text only for now." }), mediaOn() && h("a", { cls: "sbtn main", href: "#/new" }, "＋ Add a video")));
+        const d = await api(`/api/s/shorts?before=${before}${chanQ}${first && start ? "&start=" + start : ""}`);
+        first = false;
+        d.posts.filter(p => !seen.has(p.id)).forEach(p => { seen.add(p.id); list.append(item(p)); });
+        before = d.next; done = !d.more;
+        if (!list.children.length) list.replaceWith(h("div", { cls: "empty" }, h("p", { text: chanQ ? "No Shorts here yet." : "No Shorts yet. Be the first to share a short video of a good queue!" }), me && h("a", { cls: "sbtn main", href: "#/shorts/new" }, "＋ Add a Short")));
       } catch (e) { alertNote(e.message); } finally { busy = false; }
     };
-    list.onscroll = () => { if (list.scrollTop + list.clientHeight * 2 > list.scrollHeight) more(); };
+    list.onscroll = () => { if (list.scrollTop + list.clientHeight * 3 > list.scrollHeight) more(); };
+    // Arrow keys on a computer.
+    const keys = e => { if (!view.contains(list)) return removeEventListener("keydown", keys); if (/INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); list.scrollBy({ top: (e.key === "ArrowDown" ? 1 : -1) * list.clientHeight, behavior: "smooth" }); } };
+    addEventListener("keydown", keys);
     await more();
   }
+  // Add a Short (#/shorts/new, or #/shorts/new/<page handle> to post as a Page), or change my Short (#/shorts/<id>/edit).
+  async function shortForm(editId, pageHandle) {
+    if (!me) return needLogin("Please log in to add Shorts.");
+    let old = null;
+    if (editId) {
+      try { old = (await api("/api/s/posts/" + editId)).post; } catch (e) { return show(h("p", { cls: "empty", text: e.message })); }
+      if (!old.mine || !old.short) return show(h("p", { cls: "empty", text: "You can change only your own Shorts." }));
+    }
+    const oldLink = old ? ((old.text || "").match(/https?:\/\/\S+/) || [""])[0] : "";
+    const oldCap = old ? (old.text || "").replace(/https?:\/\/\S+/g, "").trim() : "";
+    const pages = !old && !pageHandle ? (await api("/api/s/pages").catch(() => ({ mine: [] }))).mine.filter(x => !x.closed) : [];
+    const as = pages.length ? h("select", { name: "as", "aria-label": "Post as" }, h("option", { value: "" }, "Post as me (" + me.name + ")"), pages.map(x => h("option", { value: x.handle }, "Post as Page: " + x.name))) : null;
+    const m = msgBox(), found = h("small", { cls: "muted" });
+    const link = h("input", { name: "link", type: "url", required: true, maxlength: 500, value: oldLink, placeholder: "https://youtube.com/shorts/…", autocapitalize: "none" });
+    const check = () => { const k = shortLinkKind(link.value); found.textContent = !link.value.trim() ? "" : k ? "✓ " + k + " video found" : "This does not look like a YouTube, Instagram or Facebook video link."; found.className = k || !link.value.trim() ? "muted" : "msg bad"; };
+    link.oninput = check; check();
+    const cap = h("textarea", { name: "caption", rows: 3, maxlength: 500, placeholder: "Caption (optional). For example: Perfect queue at Thane station this morning 👏 #QueueDiscipline" }, oldCap);
+    const f = h("form", { cls: "card" }, h("h1", { text: old ? "Change your Short" : "📱 Add a Short" }),
+      !old && h("ol", { cls: "steps" },
+        h("li", {}, "Put your short vertical video (up to 60 seconds) on ", h("b", { text: "YouTube" }), " (in the app tap ＋, then ", h("b", { text: "Create a Short" }), "), ", h("b", { text: "Instagram" }), " (a Reel) or ", h("b", { text: "Facebook" }), " (a Reel). Make it Public."),
+        h("li", {}, "In that app tap ", h("b", { text: "Share" }), ", then ", h("b", { text: "Copy link" }), "."),
+        h("li", {}, "Paste the link here, add a caption and tap ", h("b", { text: "Post Short" }), ".")),
+      h("label", {}, "Link of your short video", link), found,
+      h("label", {}, "Caption", cap), writeHelp(cap, "post", 500), as,
+      pageHandle && h("p", { cls: "muted", text: "You are posting as your Page @" + pageHandle + "." }),
+      h("p", { cls: "muted", text: "The video stays on YouTube, Instagram or Facebook; Qindia only shows it. Share only your own videos. Follow the Rules: no faces of strangers without consent, no fights, accidents or anything unsafe." }),
+      h("div", { cls: "row" }, h("button", { cls: "btn" }, old ? "Save" : "Post Short"), h("a", { cls: "sbtn", href: old ? "#/shorts/" + old.id : "#/shorts" }, "Cancel")), m);
+    f.onsubmit = async e => {
+      e.preventDefault(); say(m, "Please wait…", true);
+      try {
+        const body = { link: link.value, caption: cap.value, page: pageHandle || (as && as.value) || undefined };
+        const d = await api(old ? "/api/s/shorts/" + old.id : "/api/s/shorts", { body });
+        go("#/shorts/" + d.post.id);
+      } catch (err) { say(m, err.message); }
+    };
+    show(f);
+  }
+  // The old Reels address opens Shorts.
+  const reelsPage = () => go("#/shorts");
 
   // ---------- Status / Stories (disappear after 24 hours) ----------
   const BG = ["#1d3557", "#e85d04", "#2a9d8f", "#6a4c93", "#c1121f", "#264653"];
@@ -1673,9 +1817,10 @@
 
   async function route() {
     clearInterval(timer); timer = null; clearTimeout(storyTimer);
+    document.querySelector(".ssheet")?.remove();
     const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
     const [a, b, c] = parts;
-    const nav = { "": "home", following: "home", all: "home", pages: "home", pg: "home", events: "home", e: "home", market: "home", m: "home", share: "home", search: "search", reels: "reels", watch: "reels", live: "reels", v: "reels", new: "new", chats: "chats", chat: "chats", groups: "chats", g: "chats", join: "chats", status: "home", notifs: "notifs", me: "me", login: "me", signup: "me", recover: "me" }[a || ""] || (a === "u" && me && b === me.username ? "me" : "");
+    const nav = { "": "home", following: "home", all: "home", pages: "home", pg: "home", events: "home", e: "home", market: "home", m: "home", share: "home", search: "search", reels: "reels", shorts: "reels", watch: "reels", live: "reels", v: "reels", new: "new", chats: "chats", chat: "chats", groups: "chats", g: "chats", join: "chats", status: "home", notifs: "notifs", me: "me", login: "me", signup: "me", recover: "me" }[a || ""] || (a === "u" && me && b === me.username ? "me" : "");
     document.querySelectorAll("[data-nav]").forEach(x => x.classList.toggle("on", x.dataset.nav === nav));
     window.scrollTo(0, 0);
     switch (a || "") {
@@ -1690,6 +1835,7 @@
       case "u": return profilePage(b, c === "followers" || c === "following" ? c : null);
       case "search": return searchPage();
       case "reels": return reelsPage();
+      case "shorts": return b === "new" ? shortForm(null, c) : c === "edit" ? shortForm(Number(b)) : b === "u" || b === "pg" ? shortsPage(null, b, c) : shortsPage(Number(b) || null);
       case "watch": return watchPage(b, c);
       case "v": return videoPage(Number(b));
       case "pages": return b === "new" ? pageForm() : pagesPage();

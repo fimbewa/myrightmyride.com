@@ -270,3 +270,28 @@ ol.steps li{margin-bottom:6px}
 .cm .card .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;position:relative}
 .cm .card .wait{font-size:13px;background:#fff4e5;color:#8a4b00;border-radius:10px;padding:6px 10px}
 .phead{display:flex;align-items:center;gap:10px;margin:14px 0 4px}.phead h1{flex:1;min-width:0;margin:0}.phead .sbtn{flex:none;white-space:nowrap}
+/* Shorts (like YouTube Shorts): a link to a YouTube, Instagram or Facebook short video, one screen each */
+.yt.vert,.yt.ig{aspect-ratio:9/16;max-width:360px;max-height:75vh;margin-left:auto;margin-right:auto}
+.shorts .reel.short{align-items:stretch}
+.shorts .sframe{position:absolute;inset:0 56px 0 0;display:flex;align-items:center;justify-content:center;background:#000}
+.shorts .sframe iframe{width:100%;height:100%;max-width:min(100%,calc((100dvh - 190px) * 9 / 16 + 40px));border:0;background:#000}
+.shorts .sframe video{width:100%;height:100%;object-fit:contain;background:#000}
+.shorts .side{bottom:110px}
+.shorts .side .rpk{font-size:20px}
+.shorts .reacts{left:auto;right:100%;bottom:auto;top:0}
+.shorts .reacts button{font-size:24px;color:inherit;text-shadow:none}
+.shorts .cap{right:56px;padding-top:28px}
+.shorts .cap small{display:block;opacity:.9;margin-top:4px}
+.shorts .cap .swait{color:#ffd166}
+.sfol{margin-left:8px;font:inherit;font-size:13px;font-weight:700;border:1px solid #fff;background:#fff;color:#000;border-radius:999px;padding:3px 12px;cursor:pointer}
+.sfol.on{background:transparent;color:#fff}
+.ssheet{box-sizing:border-box;position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:70vh;display:flex;flex-direction:column;gap:8px;background:var(--card,#fff);color:var(--ink);border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);padding:12px 14px calc(12px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.ssheet .slist{overflow-y:auto;flex:1;min-height:120px}
+.ssheet .cm{padding:8px 0;border-bottom:1px solid var(--line)}
+.ssheet .cm .tx{margin:4px 0 0 36px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ssheet form input{flex:1;min-width:0}
+.ssheet .row>button,.ssheet form .btn{flex:none;width:auto}
+/* Tabs stay on one line; on a narrow phone the row scrolls sideways instead of widening the page */
+.cm .tabs{overflow-x:auto;scrollbar-width:none}
+.cm .tabs::-webkit-scrollbar{display:none}
+.cm .tabs a{white-space:nowrap;flex:1 0 auto;padding:8px 12px}
