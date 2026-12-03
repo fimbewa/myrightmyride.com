@@ -123,7 +123,7 @@ CREATE TABLE IF NOT EXISTS s_codes (
   // IT Intermediary Rules 2021, rule 3(1)(c): remind every member of the rules at least once every three months
   // and whenever the rules change. RULES_DATE is the "last updated" date of /legal/terms.
   if (!db.prepare("PRAGMA table_info(s_users)").all().some(c => c.name === "rules_seen")) db.exec("ALTER TABLE s_users ADD COLUMN rules_seen INTEGER");
-  const RULES_DATE = Date.UTC(2026, 11, 2, 6, 0), // Shorts added (version 1.4)
+  const RULES_DATE = Date.UTC(2026, 11, 3, 18, 0), // Videos (channels, playlists) added (version 1.5)
     REMIND_MS = 90 * 24 * 3600_000;
   const rulesDue = u => !u.rules_seen || u.rules_seen < RULES_DATE || Date.now() - u.rules_seen > REMIND_MS;
 
@@ -814,6 +814,8 @@ CREATE TABLE IF NOT EXISTS s_codes (
       db.prepare(`UPDATE ${tbl} SET reports = reports + 1 WHERE id = ?`).run(id);
       // Three different people reporting a post or comment hides it until the owner looks.
       if (kind !== "user") db.prepare(`UPDATE ${tbl} SET status = 'pending' WHERE id = ? AND status = 'ok' AND reports >= 3`).run(id);
+      // A post reported for nudity, pornography or sexual content is hidden at once until the owner checks it.
+      if (kind === "post" && /^(nudity|porn|sexual|obscene)/i.test(reason || "")) db.prepare("UPDATE s_posts SET status = 'pending' WHERE id = ? AND status = 'ok'").run(id);
       if (kind === "comment" && db.prepare("SELECT status FROM s_comments WHERE id = ?").get(id).status === "pending")
         db.prepare("UPDATE s_posts SET comments = (SELECT COUNT(*) FROM s_comments WHERE post_id = s_posts.id AND status = 'ok') WHERE id = (SELECT post_id FROM s_comments WHERE id = ?)").run(id);
     }
@@ -935,6 +937,30 @@ CREATE TABLE IF NOT EXISTS s_codes (
   require("./qindia-events")(ext);
   require("./qindia-market")(ext);
   require("./qindia-shorts")(ext);
+  require("./qindia-video")(ext);
+
+  // One-tap block by the owner. Everything the person posted (posts, videos, Shorts, live links, comments) disappears
+  // from the whole site at once, because every list shows only members whose status is "ok". Their logins end.
+  // Every open report about them or their content is closed, and each person who reported gets an alert in the
+  // Community (and an email, if they saved one and the owner set up email) that the account is blocked and its
+  // content can no longer be seen here. The blocked person gets an email saying so and why (if they saved an email).
+  function blockAndTell(u, reason) {
+    db.prepare("DELETE FROM s_sessions WHERE user_id = ?").run(u.id);
+    const mine = "(kind = 'user' AND target_id = @id) OR (kind = 'post' AND target_id IN (SELECT id FROM s_posts WHERE user_id = @id)) OR (kind = 'comment' AND target_id IN (SELECT id FROM s_comments WHERE user_id = @id))";
+    const reporters = db.prepare(`SELECT DISTINCT r.reporter_id AS id, s.email, s.name, s.username FROM s_reports r JOIN s_users s ON s.id = r.reporter_id WHERE (${mine}) AND s.status = 'ok' AND s.id != @id`).all({ id: u.id });
+    db.prepare(`UPDATE s_reports SET done = 1 WHERE ${mine}`).run({ id: u.id });
+    // The alert's "actor" is the reporter (the blocked account is hidden everywhere); the page shows it as a notice.
+    db.transaction(() => reporters.forEach(x => db.prepare("INSERT INTO s_notifs(user_id, kind, actor_id, post_id, created_at) VALUES(?,?,?,NULL,?)").run(x.id, "report_done", x.id, now())))();
+    const cfg = mailCfg(), ready = mailReady(cfg);
+    let emails = 0;
+    const mail = (to, subject, text) => { if (!ready || !to) return; emails++; sendMail(cfg, { to, subject, text }).catch(e => console.error("block email:", e.message)); };
+    const sign = "\n\nQindiaglobal (a citizens' initiative, not connected with any government)\nGrievance Officer: https://qindiaglobal.com/legal/grievance";
+    reporters.forEach(x => mail(x.email, "Your report: the account is blocked",
+      `Namaste ${x.name},\n\nThank you for your report. We checked it and have blocked the account you reported. Its posts, videos, links and comments can no longer be seen or opened on Qindiaglobal and Q India Community.${sign}`));
+    mail(u.email, "Your Q India Community account is blocked",
+      `Namaste ${u.name},\n\nYour Q India Community account @${u.username} has been blocked by the site owner for breaking the Terms of Use and Community Guidelines${reason ? ":\n\n" + reason : "."}\n\nYour posts, videos, links and comments can no longer be seen on the site, and you cannot log in. If you think this is a mistake, write to the Grievance Officer within 30 days (link below). Unlawful content may be reported to the authorities as the law requires.${sign}`);
+    return { told: reporters.length, emails };
+  }
 
   // ---------- owner: community moderation on /admin ----------
   r.get("/api/admin/community", owner, (req, res) => {
@@ -994,11 +1020,14 @@ CREATE TABLE IF NOT EXISTS s_codes (
         finish("message", id); break;
       }
       case "dismiss": finish(String(b.kind || ""), id); break;
-      case "ban": case "unban": {
-        const u = db.prepare("SELECT * FROM s_users WHERE id = ?").get(id);
+      case "ban": case "unban": case "ban-author": {
+        // ban-author: block the person who wrote a reported post or comment ({ id, kind: "post" | "comment" }).
+        let uid = id;
+        if (act === "ban-author") { const t = b.kind === "comment" ? db.prepare("SELECT user_id FROM s_comments WHERE id = ?").get(id) : db.prepare("SELECT user_id FROM s_posts WHERE id = ?").get(id); uid = t ? t.user_id : 0; }
+        const u = db.prepare("SELECT * FROM s_users WHERE id = ?").get(uid);
         if (!u) return bad(res, "Not found.", 404);
-        db.prepare("UPDATE s_users SET status = ? WHERE id = ?").run(act === "ban" ? "banned" : "ok", id);
-        if (act === "ban") { db.prepare("DELETE FROM s_sessions WHERE user_id = ?").run(id); finish("user", id); }
+        db.prepare("UPDATE s_users SET status = ? WHERE id = ?").run(act === "unban" ? "ok" : "banned", u.id);
+        if (act !== "unban") return res.json({ ok: true, ...blockAndTell(u, line(b.reason, 300)) });
         break;
       }
       case "user-delete": deleteUser(id, "account closed by owner"); finish("user", id); break;

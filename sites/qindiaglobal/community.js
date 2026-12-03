@@ -1,6 +1,6 @@
 // Q India Community: the page at qindiaglobal.com/community. One page; the part after # picks the screen:
 // #/ feed · #/new · #/p/<id> post · #/u/<username> profile · #/search · #/chats · #/chat/<username> · #/notifs · #/me · #/login · #/signup · #/recover
-// #/watch · #/watch/popular · #/watch/subs · #/watch/u/<username> · #/watch/pg/<handle> · #/v/<id> (Watch) · #/pages · #/pages/new · #/pg/<handle> · #/pg/<handle>/edit (Pages) · #/share/<post id> · #/shorts · #/shorts/<id> · #/shorts/u/<username> · #/shorts/pg/<handle> · #/shorts/new · #/shorts/<id>/edit (Shorts; #/reels opens Shorts) · #/status/new · #/status/<username> (Status / Stories) · #/groups · #/g/new · #/g/<id> · #/g/<id>/info · #/join/<code> (group chats)
+// #/watch… #/v/<id> #/c/… #/library #/pl/<id> #/studio #/upload (the video screens are in video.js) · #/pages · #/pages/new · #/pg/<handle> · #/pg/<handle>/edit (Pages) · #/share/<post id> · #/shorts · #/shorts/<id> · #/shorts/u/<username> · #/shorts/pg/<handle> · #/shorts/new · #/shorts/<id>/edit (Shorts; #/reels opens Shorts) · #/status/new · #/status/<username> (Status / Stories) · #/groups · #/g/new · #/g/<id> · #/g/<id>/info · #/join/<code> (group chats)
 // #/events · #/events/going|mine|past · #/e/new · #/e/new/<page handle> · #/e/<id> · #/e/<id>/edit (Events) · #/market · #/market/mine · #/m/new · #/m/<id> · #/m/<id>/edit (Marketplace)
 (function () {
   "use strict";
@@ -451,7 +451,7 @@
           const rm = h("button", { type: "button", cls: "sbtn" }, "✕ Remove"); rm.onclick = () => { video = null; file = null; prev.hidden = true; prev.replaceChildren(); };
           prev.replaceChildren(h("video", { src: URL.createObjectURL(fl), controls: true, playsinline: true, muted: true, style: "max-width:100%;max-height:300px;border-radius:12px;display:block" }), rm);
         } catch (e) { prev.replaceChildren(h("p", { cls: "msg bad", text: e.message })); video = null; }
-      }), h("a", { cls: "sbtn", href: page ? "#/shorts/new/" + page.handle : "#/shorts/new" }, "📱 Short"), h("a", { cls: "sbtn", href: page ? "#/live/new/" + page.handle : "#/live/new" }, "🔴 Go live"), h("span", { cls: "grow" }), h("button", { cls: "btn" }, "Post")), m);
+      }), h("a", { cls: "sbtn", href: page ? "#/upload/" + page.handle : "#/upload" }, "🎬 Video"), h("a", { cls: "sbtn", href: page ? "#/shorts/new/" + page.handle : "#/shorts/new" }, "📱 Short"), h("a", { cls: "sbtn", href: page ? "#/live/new/" + page.handle : "#/live/new" }, "🔴 Go live"), h("span", { cls: "grow" }), h("button", { cls: "btn" }, "Post")), m);
     f.onsubmit = async e => {
       e.preventDefault();
       if (file && !photo && !video) return say(m, "Please wait until the photo or video is ready.");
@@ -568,7 +568,7 @@
       ]);
     }
     btns.append(h("a", { cls: "sbtn", href: "#/shorts/u/" + u.username }, "📱 Shorts"));
-    if (mediaOn()) btns.append(h("a", { cls: "sbtn", href: "#/watch/u/" + u.username }, "▶ Videos"));
+    btns.append(h("a", { cls: "sbtn", href: "#/c/u/" + u.username }, "▶ Channel"));
     const head = h("div", { cls: "card prof" }, avatar(u, "big"), h("h1", { text: u.name }), h("div", { cls: "muted", text: "@" + u.username + (u.city ? " · " + u.city : "") + (u.followsMe && !u.me ? " · follows you" : "") }),
       u.bio && h("p", { cls: "bio" }, richText(u.bio)),
       h("div", { cls: "nums" }, h("span", {}, h("b", { text: u.posts }), "posts"), h("a", { href: `#/u/${u.username}/followers` }, h("b", { text: u.followers }), "followers"), h("a", { href: `#/u/${u.username}/following` }, h("b", { text: u.following }), "following")), btns);
@@ -595,10 +595,10 @@
   async function notifsPage() {
     if (!me) return needLogin();
     let d; try { d = await api("/api/s/notifs"); } catch (e) { return show(h("p", { cls: "empty", text: e.message })); }
-    const TXT = { like: "liked your post", comment: "commented on your post", follow: "started following you", share: "shared your post", live: "is live now 🔴",
+    const TXT = { video: "published a new video 🎬", short: "added a new Short 📱", reply: "replied to your comment", heart: "loved your comment ❤️", like: "liked your post", comment: "commented on your post", follow: "started following you", share: "shared your post", live: "is live now 🔴",
       event_new: "made a new event 📅", event_going: "is going to your event", event_changed: "changed the time or place of an event", event_cancel: "cancelled an event" };
-    show(h("h1", { text: "Alerts" }), h("div", { cls: "list" }, d.items.length ? d.items.map(n => h("a", { cls: "li" + (n.read ? "" : " unread"), href: n.post_id ? (n.kind === "live" ? "#/live/" : /^event/.test(n.kind) ? "#/e/" : "#/p/") + n.post_id : "#/u/" + n.user.username },
-      avatar(n.user), h("span", { cls: "grow" }, h("b", { text: n.user.name }), " ", TXT[n.kind] || n.kind, h("div", { cls: "last", text: ago(n.created_at) })))) : h("p", { cls: "empty", text: "No alerts yet. When someone reacts, comments or follows you, it shows here." })));
+    show(h("h1", { text: "Alerts" }), h("div", { cls: "list" }, d.items.length ? d.items.map(n => h("a", { cls: "li" + (n.read ? "" : " unread"), href: n.kind === "report_done" ? "/legal/grievance" : n.post_id ? (n.kind === "live" ? "#/live/" : n.kind === "short" ? "#/shorts/" : /^(video|reply|heart)$/.test(n.kind) ? "#/v/" : /^event/.test(n.kind) ? "#/e/" : "#/p/") + n.post_id : "#/u/" + n.user.username },
+      n.kind === "report_done" ? h("span", { cls: "av", "aria-hidden": "true", text: "🛡" }) : avatar(n.user), n.kind === "report_done" ? h("span", { cls: "grow" }, h("b", { text: "Your report: " }), "we checked it and blocked the account you reported. Its posts, videos and links can no longer be seen on this site.", h("div", { cls: "last", text: ago(n.created_at) })) : h("span", { cls: "grow" }, h("b", { text: n.user.name }), " ", TXT[n.kind] || n.kind, h("div", { cls: "last", text: ago(n.created_at) })))) : h("p", { cls: "empty", text: "No alerts yet. When someone reacts, comments or follows you, it shows here." })));
     badges();
   }
 
@@ -834,7 +834,7 @@
       menu(btns, [["Report Page", () => report("page", pg.id)]]);
     }
     btns.append(h("a", { cls: "sbtn", href: "#/shorts/pg/" + pg.handle }, "📱 Shorts"));
-    if (mediaOn()) btns.append(h("a", { cls: "sbtn", href: "#/watch/pg/" + pg.handle }, "▶ Videos"));
+    btns.append(h("a", { cls: "sbtn", href: "#/c/pg/" + pg.handle }, "▶ Channel"));
     const link = location.origin + "/community#/pg/" + pg.handle;
     btns.append(h("button", { cls: "sbtn", type: "button", onclick: () => navigator.share ? navigator.share({ title: pg.name, url: link }).catch(() => {}) : window.open("https://wa.me/?text=" + encodeURIComponent(pg.name + " on Q India Community: " + link), "_blank") }, "↗ Share"));
     const head = h("div", { cls: "card prof pg" }, pg.cover ? h("img", { cls: "cover", src: pg.cover, alt: "" }) : h("div", { cls: "cover" }), avatar(pg, "big"),
@@ -857,53 +857,6 @@
     h("span", { cls: "row", style: "align-items:flex-start" }, avatar(v.user, "sm"), h("span", { cls: "grow" }, h("b", { text: titleOf(v) }), h("small", { cls: "muted", text: v.user.name + " · " + views(v.views) + " · " + ago(v.created_at) }))));
   const watchTabs = on => h("div", { cls: "tabs" }, [["#/shorts", "Shorts", "shorts"], ["#/live", "🔴 Live", "live"], ["#/watch", "Latest", "latest"], ["#/watch/popular", "Popular", "popular"], me && ["#/watch/subs", "Subscriptions", "subs"]].filter(Boolean)
     .map(([href, label, k]) => h("a", { href, cls: on === k ? "on" : "" }, label)));
-  async function watchPage(a, b) {
-    const sort = a === "popular" || a === "subs" ? a : "latest";
-    const chan = a === "u" ? "user=" + encodeURIComponent(b) : a === "pg" ? "page=" + encodeURIComponent(b) : "";
-    const grid = h("div", { cls: "vgrid" });
-    const title = chan ? h("div", { cls: "row", style: "margin:14px 0 6px" }, h("a", { cls: "sbtn", href: (a === "pg" ? "#/pg/" : "#/u/") + b }, "←"), h("h1", { style: "margin:0", text: "Videos" })) : null;
-    show(title || h("h1", { text: "Watch" }), !chan && watchTabs(sort), !chan && me && h("p", {}, h("a", { cls: "sbtn main", href: "#/new" }, mediaOn() ? "＋ Upload a video" : "＋ Post a YouTube link")), grid);
-    let skip = 0;
-    const load = async () => {
-      let d; try { d = await api(`/api/s/watch?${chan || "sort=" + sort}&skip=${skip}`); } catch (e) { return grid.append(h("p", { cls: "empty", text: e.message })); }
-      grid.append(...d.videos.map(videoTile)); skip = d.next;
-      if (!skip) grid.append(h("p", { cls: "empty", text: sort === "subs" ? "Videos from people and Pages you follow will show here." : "No videos yet." }));
-      if (d.more) { const m = h("button", { cls: "sbtn loadmore" }, "Show more"); m.onclick = () => { m.remove(); load(); }; grid.after(m); }
-    };
-    await load();
-  }
-  async function videoPage(id) {
-    let d; try { d = await api("/api/s/watch/" + id); } catch (e) { return show(h("p", { cls: "empty", text: e.message })); }
-    const v = d.video, ch = d.channel;
-    if (v.live) return go("#/live/" + v.id); // a live stream opens with its live chat
-    const player = !v.video && (v.yt || v.fb) ? playerOf(v, "player yt") : h("video", { cls: "player", src: v.video, poster: v.poster || null, controls: true, playsinline: true, autoplay: true, preload: "metadata" });
-    let counted = false;
-    if (!v.video) { counted = true; api(`/api/s/watch/${v.id}/view`, { body: {} }).catch(() => {}); } // a YouTube player cannot tell us when it plays
-    player.onplay = () => { if (!counted) { counted = true; api(`/api/s/watch/${v.id}/view`, { body: {} }).catch(() => {}); } };
-    const sub = !ch.mine && h("button", { cls: "sbtn " + (ch.subscribed ? "" : "dark") }, ch.subscribed ? "Subscribed ✓" : "Subscribe");
-    if (sub) sub.onclick = async () => {
-      if (!me) return needLogin("Please log in to subscribe.");
-      try { await api(ch.page ? `/api/s/pages/${ch.username}/follow` : `/api/s/users/${ch.username}/follow`, { body: { follow: !ch.subscribed } }); ch.subscribed = !ch.subscribed; ch.subscribers += ch.subscribed ? 1 : -1;
-        sub.textContent = ch.subscribed ? "Subscribed ✓" : "Subscribe"; sub.className = "sbtn " + (ch.subscribed ? "" : "dark"); subs.textContent = ch.subscribers + " subscriber" + (ch.subscribers === 1 ? "" : "s"); } catch (e) { alertNote(e.message); }
-    };
-    const subs = h("small", { cls: "muted", text: ch.subscribers + " subscriber" + (ch.subscribers === 1 ? "" : "s") });
-    const like = h("button", { type: "button", cls: "sbtn" + (v.liked ? " main" : "") }, (v.liked ? "♥ " : "♡ ") + (v.likes || "") + " Like");
-    like.onclick = async () => {
-      if (!me) return needLogin("Please log in to like videos.");
-      try { const r = await api(`/api/s/posts/${v.id}/like`, { body: { like: !v.liked } }); v.liked = r.liked; v.likes = r.likes; like.className = "sbtn" + (v.liked ? " main" : ""); like.textContent = (v.liked ? "♥ " : "♡ ") + (v.likes || "") + " Like"; } catch (e) { alertNote(e.message); }
-    };
-    const link = location.origin + "/community#/v/" + v.id;
-    const desc = (v.text || "").trim();
-    show(h("div", { cls: "watch" }, player),
-      h("h1", { cls: "vtitle", text: titleOf(v) }), h("p", { cls: "muted", style: "margin:0", text: views(v.views) + " · " + ago(v.created_at) }),
-      v.status === "pending" && h("p", { cls: "note", text: "Only you can see this until the site owner checks it." }),
-      h("div", { cls: "row", style: "margin:10px 0;flex-wrap:wrap" }, h("a", { cls: "row who grow", href: (ch.page ? "#/watch/pg/" : "#/watch/u/") + ch.username }, avatar(ch), h("span", { cls: "grow" }, h("b", { text: ch.name }), subs)), sub),
-      h("div", { cls: "row", style: "flex-wrap:wrap" }, like, h("a", { cls: "sbtn", href: "#/p/" + v.id }, "💬 " + (v.comments || "") + " Comments"),
-        h("button", { cls: "sbtn", type: "button", onclick: () => navigator.share ? navigator.share({ title: titleOf(v), url: link }).catch(() => {}) : window.open("https://wa.me/?text=" + encodeURIComponent(titleOf(v) + " " + link), "_blank") }, "↗ Share"),
-        !v.mine && h("button", { cls: "sbtn", type: "button", onclick: () => report("post", v.id) }, "⚑ Report")),
-      desc && h("div", { cls: "card", style: "white-space:pre-wrap" }, richText(desc)),
-      d.next.length > 0 && h("h2", { text: "Up next" }), h("div", { cls: "vgrid" }, d.next.map(videoTile)));
-  }
   // A cover picture for a video, taken from the video on the phone (about a third of the way in).
   function posterOf(file) {
     return new Promise(ok => {
@@ -1160,7 +1113,7 @@
       h("label", {}, "Link of your short video", link), found,
       h("label", {}, "Caption", cap), writeHelp(cap, "post", 500), as,
       pageHandle && h("p", { cls: "muted", text: "You are posting as your Page @" + pageHandle + "." }),
-      h("p", { cls: "muted", text: "The video stays on YouTube, Instagram or Facebook; Qindia only shows it. Share only your own videos. Follow the Rules: no faces of strangers without consent, no fights, accidents or anything unsafe." }),
+      h("p", { cls: "muted", text: "The video stays on YouTube, Instagram or Facebook; Qindia only shows it. Share only your own videos. Follow the Rules: no faces of strangers without consent, no fights, accidents or anything unsafe." }), h("div", { cls: "vrules" }, h("b", { text: "⛔ Rules: " }), window.QI_VIDEO ? QI_VIDEO.RULES : "No pornographic, obscene, nude or sexual content."),
       h("div", { cls: "row" }, h("button", { cls: "btn" }, old ? "Save" : "Post Short"), h("a", { cls: "sbtn", href: old ? "#/shorts/" + old.id : "#/shorts" }, "Cancel")), m);
     f.onsubmit = async e => {
       e.preventDefault(); say(m, "Please wait…", true);
@@ -1206,7 +1159,7 @@
       h("label", {}, "Title", h("input", { name: "title", maxlength: 120, required: true, placeholder: "For example: Morning queue at Dadar station" })),
       h("label", {}, "Link of your live stream", h("input", { name: "link", type: "url", required: true, placeholder: "https://youtube.com/live/…  or  https://facebook.com/…" })),
       pageHandle && h("p", { cls: "muted", text: "You are going live as your Page @" + pageHandle + "." }),
-      h("p", { cls: "muted", text: "The video stays on YouTube or Facebook; Qindia only shows it. Follow the Rules: no faces of strangers without consent, no fights or accidents." }),
+      h("p", { cls: "muted", text: "The video stays on YouTube or Facebook; Qindia only shows it. Follow the Rules: no faces of strangers without consent, no fights or accidents." }), h("div", { cls: "vrules" }, h("b", { text: "⛔ Rules: " }), window.QI_VIDEO ? QI_VIDEO.RULES : "No pornographic, obscene, nude or sexual content."),
       h("button", { cls: "btn" }, "Go live"), m);
     f.onsubmit = async e => {
       e.preventDefault(); say(m, "Please wait…", true);
@@ -1820,9 +1773,10 @@
     document.querySelector(".ssheet")?.remove();
     const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
     const [a, b, c] = parts;
-    const nav = { "": "home", following: "home", all: "home", pages: "home", pg: "home", events: "home", e: "home", market: "home", m: "home", share: "home", search: "search", reels: "reels", shorts: "reels", watch: "reels", live: "reels", v: "reels", new: "new", chats: "chats", chat: "chats", groups: "chats", g: "chats", join: "chats", status: "home", notifs: "notifs", me: "me", login: "me", signup: "me", recover: "me" }[a || ""] || (a === "u" && me && b === me.username ? "me" : "");
+    const nav = { "": "home", following: "home", all: "home", pages: "home", pg: "home", events: "home", e: "home", market: "home", m: "home", share: "home", search: "search", reels: "reels", shorts: "reels", watch: "reels", live: "reels", v: "reels", c: "reels", library: "reels", history: "reels", later: "reels", liked: "reels", pl: "reels", studio: "reels", upload: "reels", new: "new", chats: "chats", chat: "chats", groups: "chats", g: "chats", join: "chats", status: "home", notifs: "notifs", me: "me", login: "me", signup: "me", recover: "me" }[a || ""] || (a === "u" && me && b === me.username ? "me" : "");
     document.querySelectorAll("[data-nav]").forEach(x => x.classList.toggle("on", x.dataset.nav === nav));
     window.scrollTo(0, 0);
+    if (window.QI_VIDEO && QI_VIDEO.route(a || "", b, c, parts[3])) return;
     switch (a || "") {
       case "": case "following": case "all": return feedPage(a);
       case "login": return me ? go("#/") : loginPage();
@@ -1836,8 +1790,6 @@
       case "search": return searchPage();
       case "reels": return reelsPage();
       case "shorts": return b === "new" ? shortForm(null, c) : c === "edit" ? shortForm(Number(b)) : b === "u" || b === "pg" ? shortsPage(null, b, c) : shortsPage(Number(b) || null);
-      case "watch": return watchPage(b, c);
-      case "v": return videoPage(Number(b));
       case "pages": return b === "new" ? pageForm() : pagesPage();
       case "pg": return c === "edit" ? pageForm(b) : pageView(b);
       case "share": return sharePage(Number(b));
@@ -1857,6 +1809,8 @@
       default: return feedPage();
     }
   }
+  // The video screens (video.js): Watch, watch page, channels, playlists, Library, Studio.
+  if (window.QI_VIDEO) QI_VIDEO.init({ h, api, show, go, avatar, ago, richText, needLogin, alertNote, report, msgBox, say, menu, ytThumb, liveTag, playerOf, writeHelp, me: () => me });
   window.addEventListener("hashchange", route);
   loadMe().then(route);
 })();
