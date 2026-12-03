@@ -24,6 +24,8 @@ const ytOf = text => { const m = String(text || "").match(YT_RX); return m ? m[1
 // A Facebook video or live link plays in the post through Facebook's own player.
 const FB_RX = /https?:\/\/(?:www\.|m\.|web\.)?(?:facebook\.com\/(?:[^\s\/?#]+\/videos\/[^\s]+|watch\/?\?v=\d+|[^\s\/?#]+\/live\b[^\s]*|reel\/\d+|video\.php\?v=\d+)|fb\.watch\/[A-Za-z0-9_-]+\/?)/;
 const fbOf = text => { const m = String(text || "").match(FB_RX); return m ? m[0] : null; };
+// An Instagram Reel link plays in the post through Instagram's own player.
+const { igOf } = require("./qindia-shorts");
 const memberMedia = () => process.env.QI_MEMBER_MEDIA === "1";
 const TEXT_ONLY = "Qindia Community is text only: photos, videos and voice messages cannot be added.";
 const KIND_OF = { jpg: "photo", mp4: "video", webm: "video", m4a: "audio", weba: "audio", ogg: "audio" };
@@ -121,7 +123,7 @@ CREATE TABLE IF NOT EXISTS s_codes (
   // IT Intermediary Rules 2021, rule 3(1)(c): remind every member of the rules at least once every three months
   // and whenever the rules change. RULES_DATE is the "last updated" date of /legal/terms.
   if (!db.prepare("PRAGMA table_info(s_users)").all().some(c => c.name === "rules_seen")) db.exec("ALTER TABLE s_users ADD COLUMN rules_seen INTEGER");
-  const RULES_DATE = Date.UTC(2026, 11, 1, 4, 0), // Events and Marketplace added (version 1.3)
+  const RULES_DATE = Date.UTC(2026, 11, 2, 6, 0), // Shorts added (version 1.4)
     REMIND_MS = 90 * 24 * 3600_000;
   const rulesDue = u => !u.rules_seen || u.rules_seen < RULES_DATE || Date.now() - u.rules_seen > REMIND_MS;
 
@@ -584,7 +586,8 @@ CREATE TABLE IF NOT EXISTS s_codes (
     const out = {
       id: p.id, text: p.text || "", photo: null, ...mediaOut(p.photo), status: p.status,
       ...(mediaKind(p.photo) === "video" ? { poster: p.poster ? "/media/" + p.poster : null, duration: p.duration || 0, views: p.views || 0 } : {}),
-      ...(!p.photo && ytOf(p.text) ? { yt: ytOf(p.text), views: p.views || 0 } : !p.photo && fbOf(p.text) ? { fb: fbOf(p.text), views: p.views || 0 } : {}),
+      ...(!p.photo && ytOf(p.text) ? { yt: ytOf(p.text), views: p.views || 0 } : !p.photo && fbOf(p.text) ? { fb: fbOf(p.text), views: p.views || 0 } : !p.photo && igOf(p.text) ? { ig: igOf(p.text), views: p.views || 0 } : {}),
+      ...(p.short ? { short: true } : {}),
       // A live stream (on YouTube or Facebook) shared here: "live" while it is on, "wasLive" afterwards.
       ...(p.live_until ? (p.live_until > now() ? { live: true } : { wasLive: true }) : {}),
       likes: p.likes, comments: p.comments, created_at: p.created_at,
@@ -653,12 +656,7 @@ CREATE TABLE IF NOT EXISTS s_codes (
     res.json({ posts: rows.map(p => postOut(p, meId)), more: rows.length === PAGE });
   });
 
-  // Reels: short videos from everyone, newest first.
-  r.get("/api/s/reels", optional, (req, res) => {
-    const meId = req.me && req.me.status === "ok" ? req.me.id : 0;
-    const rows = db.prepare(`${POST_SQL} WHERE ${visible(meId)}${notBlocked(meId)} AND (p.photo LIKE '%.mp4' OR p.photo LIKE '%.webm') AND IFNULL(p.duration, 0) <= 95 AND p.id < ? ORDER BY p.id DESC LIMIT 10`).all(before(req));
-    res.json({ posts: rows.map(p => postOut(p, meId)), more: rows.length === 10 });
-  });
+  // Reels / Shorts: server/qindia-shorts.js.
 
   r.get("/api/s/posts/:id", optional, (req, res) => {
     const meId = req.me ? req.me.id : 0;
@@ -936,6 +934,7 @@ CREATE TABLE IF NOT EXISTS s_codes (
   require("./qindia-live")(ext);
   require("./qindia-events")(ext);
   require("./qindia-market")(ext);
+  require("./qindia-shorts")(ext);
 
   // ---------- owner: community moderation on /admin ----------
   r.get("/api/admin/community", owner, (req, res) => {
