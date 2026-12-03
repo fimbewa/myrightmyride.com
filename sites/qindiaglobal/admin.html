@@ -325,7 +325,11 @@ $("turnSave").onclick = async () => {
     $("turnPass").value = ""; $("turnMsg").textContent = d.set ? "Saved." : "Relay removed.";
   } catch (e) { $("turnMsg").textContent = e.message; }
 };
-const cAct = async (body) => { await api("/api/admin/community", { method: "POST", body: JSON.stringify(body) }); loadCommunity(); };
+const cAct = async (body) => {
+  const d = await (await api("/api/admin/community", { method: "POST", body: JSON.stringify(body) })).json().catch(() => null);
+  if (d && d.told !== undefined) alert("Blocked. All their posts, videos and links are hidden on the whole site, and they are logged out.\n" + d.told + " person(s) who reported them got an alert" + (d.emails ? ", and " + d.emails + " email(s) were sent (including one to the blocked person, if they saved an email)." : ". (No emails sent: set up email under Community → Email, or they saved no email.)"));
+  loadCommunity();
+};
 function cItem(meta, who, text, photo, buttons) {
   const it = el("div", "item");
   it.append(el("div", "meta", meta));
@@ -367,10 +371,10 @@ async function loadCommunity() {
   d.reports.forEach(r => {
     const i = r.item || {}, meta = KINDS[r.kind] + " · reported " + r.count + " time(s) · " + when(r.at) + (r.reasons ? " · " + r.reasons : "") + (i.status ? " · now: " + i.status : "");
     const btns = [];
-    if (r.kind === "post") btns.push(["Keep (it is fine)", { action: "post-ok", id: r.id }], ["Hide", { action: "post-hide", id: r.id }], ["Delete", { action: "post-delete", id: r.id }, true]);
-    if (r.kind === "comment") btns.push(["Keep", { action: "comment-ok", id: r.id }], ["Delete", { action: "comment-delete", id: r.id }, true]);
+    if (r.kind === "post") btns.push(["Keep (it is fine)", { action: "post-ok", id: r.id }], ["Hide", { action: "post-hide", id: r.id }], ["Delete", { action: "post-delete", id: r.id }, true], ["⛔ Block this person", { action: "ban-author", kind: "post", id: r.id, reason: r.reasons || "" }]);
+    if (r.kind === "comment") btns.push(["Keep", { action: "comment-ok", id: r.id }], ["Delete", { action: "comment-delete", id: r.id }, true], ["⛔ Block this person", { action: "ban-author", kind: "comment", id: r.id, reason: r.reasons || "" }]);
     if (r.kind === "message") btns.push(["Delete message", { action: "message-delete", id: r.id }, true]);
-    if (r.kind === "user") btns.push(["Ban this person", { action: "ban", id: r.id }, true]);
+    if (r.kind === "user") btns.push(["⛔ Block this person", { action: "ban", id: r.id, reason: r.reasons || "" }]);
     if (r.kind === "groupmsg") btns.push(["Delete message", { action: "groupmsg-delete", id: r.id }, true]);
     if (r.kind === "group") btns.push(i.status === "closed" ? ["Open the group again", { action: "group-open", id: r.id }] : ["Close this group", { action: "group-close", id: r.id }, true]);
     if (r.kind === "page") btns.push(i.status === "closed" ? ["Open the Page again", { action: "page-open", id: r.id }] : ["Close this Page", { action: "page-close", id: r.id }, true]);
@@ -386,8 +390,8 @@ async function loadCommunity() {
   d.people.forEach(u => {
     const tr = el("tr");
     [ "@" + u.username, u.name, u.city || "", when(u.created_at), String(u.posts), String(u.reports), u.status === "banned" ? "Banned" : "OK"].forEach(c => tr.append(el("td", null, c)));
-    const td = el("td"), b = el("button", "small-btn", u.status === "banned" ? "Unban" : "Ban");
-    b.onclick = () => { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Tap again"; return; } cAct({ action: u.status === "banned" ? "unban" : "ban", id: u.id }); };
+    const td = el("td"), b = el("button", "small-btn", u.status === "banned" ? "Unban" : "⛔ Block");
+    b.onclick = () => cAct({ action: u.status === "banned" ? "unban" : "ban", id: u.id }); // one tap (Unban undoes it)
     td.append(b);
     // New temporary password for a member who is locked out (check who they are first, for example by phone).
     const rp = el("button", "small-btn", "New password");
