@@ -373,27 +373,41 @@ CREATE TABLE IF NOT EXISTS q_bans (ip_hash TEXT PRIMARY KEY, created_at INTEGER 
     t = t.replace(/https?:\/\/[^\s<\u0000]+[^\s<\u0000.,;:!?)'"&]/g, u => aTag(u, u));
     return t.replace(/\u0000(\d+)\u0000/g, (m, i) => named[i]);
   };
+  // YouTube links (videos and Shorts) also play right under the paragraph, through youtube-nocookie.com.
+  const YT = /(?:youtube\.com\/(?:watch\?(?:\S*?&(?:amp;)?)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/g;
+  const ytEmbeds = block => {
+    const seen = new Set(), out = [];
+    for (const m of block.matchAll(YT)) {
+      if (seen.has(m[1]) || seen.size >= 5) continue; seen.add(m[1]);
+      const short = /shorts\//.test(m[0]);
+      out.push(`<div class="yt${short ? " short" : ""}"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" title="YouTube video" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`);
+    }
+    return out.join("");
+  };
   function renderPost(body) {
     return esc(body).split(/\n{2,}/).map(block => {
       const lines = block.split("\n");
-      if (lines.every(l => /^\s*[-*•] /.test(l))) return "<ul>" + lines.map(l => "<li>" + linkify(l.replace(/^\s*[-*•] /, "")) + "</li>").join("") + "</ul>";
+      if (lines.every(l => /^\s*[-*•] /.test(l))) return "<ul>" + lines.map(l => "<li>" + linkify(l.replace(/^\s*[-*•] /, "")) + "</li>").join("") + "</ul>" + ytEmbeds(block);
       const out = []; let para = [];
       const flush = () => { if (para.length) out.push("<p>" + linkify(para.join("<br>")) + "</p>"); para = []; };
       for (const l of lines) {
         const h = /^(#{1,3}) +(.+)$/.exec(l);
         if (h) { flush(); out.push(h[1].length === 1 ? `<h2>${linkify(h[2])}</h2>` : `<h3>${linkify(h[2])}</h3>`); } else para.push(l);
       }
-      flush(); return out.join("\n");
+      flush(); return out.join("\n") + ytEmbeds(block);
     }).join("\n");
   }
   const longDate = ms => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
-  const summary = body => { const t = body.replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1").replace(/^(#+|\s*[-*•]) +/gm, "").replace(/\s+/g, " ").trim(); const c = [...t]; return c.length > 160 ? c.slice(0, 157).join("") + "…" : t; };
+  // A short part of the post for the blog list, link previews and share messages. Bare web addresses are left out.
+  const summary = (body, max = 160) => { const t = body.replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^(#+|\s*[-*•]) +/gm, "").replace(/\s+/g, " ").trim(); const c = [...t]; return c.length > max ? c.slice(0, max - 3).join("") + "…" : t; };
+  const isoDate = ms => new Date(ms).toISOString();
   let postTpl = null, blogIndex = null;
   r.get(["/blog", "/blog/", "/blog/index", "/blog/index.html"], (req, res, next) => {
     if (req.path === "/blog") return res.redirect(301, "/blog/");
     if (!blogIndex) blogIndex = fs.readFileSync(path.join(DIR, "blog", "index.html"), "utf8");
     const cards = db.prepare("SELECT slug, title, body, created_at FROM q_posts ORDER BY id DESC").all().map(p =>
-      `<a class="pcard-link" href="/blog/${esc(p.slug)}"><div><h2>${esc(p.title)}</h2><p>${esc(summary(p.body))} ${esc(longDate(p.created_at))}.</p><span>Read the post →</span></div></a>`).join("\n    ");
+      `<div class="pcard"><a class="pcard-link" href="/blog/${esc(p.slug)}"><div><h2>${esc(p.title)}</h2><p>${esc(summary(p.body) || p.title)} ${esc(longDate(p.created_at))}.</p><span>Read the post →</span></div></a>` +
+      `<div class="pcard-share"><button type="button" class="qs-open" data-qshare-pop data-url="https://qindiaglobal.com/blog/${esc(p.slug)}" data-title="${esc(p.title)}" data-date="${esc(longDate(p.created_at))}" data-excerpt="${esc(summary(p.body, 300))}">↗ Share this post</button></div></div>`).join("\n    ");
     res.set("Cache-Control", "no-cache").type("html").send(blogIndex.replace("<!--OWNER_POSTS-->", cards));
   });
   r.get("/blog/:slug", (req, res, next) => {
@@ -401,8 +415,12 @@ CREATE TABLE IF NOT EXISTS q_bans (ip_hash TEXT PRIMARY KEY, created_at INTEGER 
     if (!row) return next();
     if (!postTpl) postTpl = fs.readFileSync(path.join(DIR, "blog", "post-page.html"), "utf8");
     const words = String(row.body).split(/\s+/).filter(Boolean).length;
-    const vals = { SLUG: row.slug, TITLE: row.title, DESC: summary(row.body), DATE: longDate(row.created_at), ISODATE: new Date(row.created_at).toISOString().slice(0, 10), MINUTES: String(Math.max(1, Math.round(words / 200))) };
-    res.set("Cache-Control", "no-cache").type("html").send(postTpl.replace(/\{\{(\w+)\}\}/g, (m, k) => (k === "BODY" ? renderPost(row.body) : k in vals ? esc(vals[k]) : m)));
+    const vals = { SLUG: row.slug, TITLE: row.title, DESC: summary(row.body) || row.title, EXCERPT: summary(row.body, 300), DATE: longDate(row.created_at), ISODATE: new Date(row.created_at).toISOString().slice(0, 10),
+      PUBLISHED: isoDate(row.created_at), MODIFIED: isoDate(row.updated_at || row.created_at), MINUTES: String(Math.max(1, Math.round(words / 200))) };
+    vals.JSONLD = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: row.title, description: vals.DESC, datePublished: vals.PUBLISHED, dateModified: vals.MODIFIED,
+      image: "https://qindiaglobal.com/og.png", author: { "@type": "Organization", name: "Q India (Qindiaglobal)" }, publisher: { "@type": "Organization", name: "Qindiaglobal", logo: { "@type": "ImageObject", url: "https://qindiaglobal.com/icon-512.png" } },
+      mainEntityOfPage: "https://qindiaglobal.com/blog/" + row.slug }).replace(/</g, "\\u003c");
+    res.set("Cache-Control", "no-cache").type("html").send(postTpl.replace(/\{\{(\w+)\}\}/g, (m, k) => (k === "BODY" ? renderPost(row.body) : k === "JSONLD" ? vals.JSONLD : k in vals ? esc(vals[k]) : m)));
   });
   r.get(["/blog/post-page", "/blog/post-page.html"], (req, res) => res.redirect("/blog/")); // the template itself is not a page
 
