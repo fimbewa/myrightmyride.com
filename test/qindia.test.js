@@ -212,3 +212,30 @@ test("owner can publish blog posts up to 250,000 characters", async () => {
   // Visitor forms keep their small limits against spam.
   assert.equal((await call("POST", "/api/contact", { message: "a".repeat(1_100_000) })).status, 413);
 });
+
+test("every blog post has share buttons, link-preview tags and plays YouTube links", async () => {
+  const { token } = (await call("POST", "/api/admin/login", { password: "brandnew123" })).data;
+  const body = "Discipline is the only way to success. https://youtube.com/shorts/D3wOZZ81l_c?si=abc\n\nWatch https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5 too.";
+  const ok = await call("POST", "/api/admin/posts", { title: "Nothing is \"impossible\"", body }, { token });
+  assert.equal(ok.status, 200, ok.text);
+  const page = (await call("GET", ok.data.url)).text;
+  assert.match(page, /<meta property="og:title" content="Nothing is &quot;impossible&quot;">/);
+  assert.match(page, /<meta name="twitter:title" content="Nothing is &quot;impossible&quot;">/);
+  assert.match(page, /<meta property="og:description" content="Discipline is the only way to success. Watch too.">/);
+  assert.match(page, /article:published_time" content="\d{4}-\d\d-\d\dT/);
+  assert.match(page, /"@type":"BlogPosting","headline":"Nothing is \\"impossible\\""/);
+  assert.match(page, /data-qshare data-url="https:\/\/qindiaglobal.com\/blog\/nothing-is-impossible" data-title="Nothing is &quot;impossible&quot;" data-date="\d+ \w+ \d{4}" data-excerpt="Discipline/);
+  assert.match(page, /data-qshare-pop/);
+  assert.match(page, /<script src="\/share.js">/);
+  assert.match(page, /<div class="yt short"><iframe src="https:\/\/www.youtube-nocookie.com\/embed\/D3wOZZ81l_c"/);
+  assert.match(page, /<div class="yt"><iframe src="https:\/\/www.youtube-nocookie.com\/embed\/dQw4w9WgXcQ"/);
+  assert.match(page, /<a href="https:\/\/youtube.com\/shorts\/D3wOZZ81l_c\?si=abc"/); // the link itself stays clickable
+  const list = (await call("GET", "/blog/")).text;
+  assert.match(list, /<div class="pcard"><a class="pcard-link" href="\/blog\/nothing-is-impossible">/);
+  assert.match(list, /data-qshare-pop data-url="https:\/\/qindiaglobal.com\/blog\/nothing-is-impossible"/);
+  assert.doesNotMatch(list, /<p>[^<]*youtube.com\/shorts/); // bare web addresses are left out of the list summary
+  assert.equal((await call("GET", "/share.js")).status, 200);
+  const old = (await call("GET", "/blog/queue-mumbai-local")).text;
+  assert.match(old, /data-qshare /);
+  await call("POST", `/api/admin/posts/${(await call("GET", "/api/admin/posts", null, { token })).data.posts[0].id}`, { action: "delete" }, { token });
+});
