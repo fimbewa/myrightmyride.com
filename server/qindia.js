@@ -425,6 +425,8 @@ CREATE TABLE IF NOT EXISTS q_bans (ip_hash TEXT PRIMARY KEY, created_at INTEGER 
   r.get(["/blog/post-page", "/blog/post-page.html"], (req, res) => res.redirect("/blog/")); // the template itself is not a page
 
   r.get(["/pledge-page", "/pledge-page.html"], (req, res) => res.redirect("/")); // the template itself is not a page
+  // Free map library for "Where to Queue" (/queue-spots); map pictures come from /tiles (server/tiles.js, cached).
+  r.use("/vendor/leaflet", express.static(path.join(__dirname, "..", "node_modules", "leaflet", "dist"), { maxAge: "7d" }));
   r.use(express.static(DIR, { index: "index.html", extensions: ["html"] }));
   r.use((req, res) => res.sendFile(path.join(DIR, "index.html")));
   return r;

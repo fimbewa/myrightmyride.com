@@ -87,6 +87,8 @@
       <div class="stat"><b id="cCalls">0</b>calls today</div>
       <div class="stat"><b id="cEvents">0</b>upcoming events</div>
       <div class="stat"><b id="cListings">0</b>Marketplace items</div>
+      <div class="stat"><b id="cQueueTips">0</b>queue tips (Where to Queue)</div>
+      <div class="stat"><b id="cQueueSpots">0</b>stops added by members</div>
       <div class="stat"><b id="cDisk">0</b>old members' files (count · MB) / free GB</div>
     </div>
     <p class="muted" style="margin:6px 0">The Community is text and links only: members cannot add photos, videos or voice messages, so nothing new is stored. Files added before 28 Nov 2026 still show.</p>
@@ -353,7 +355,7 @@ async function loadCommunity() {
   const q = $("cSearch").value.trim();
   const d = await (await api("/api/admin/community?q=" + encodeURIComponent(q))).json();
   $("cUsers").textContent = d.users; $("cUsersToday").textContent = d.usersToday; $("cPosts").textContent = d.posts; $("cPostsToday").textContent = d.postsToday;
-  $("cMsgsToday").textContent = d.messagesToday; $("cGroups").textContent = d.groups || 0; $("cGroupMsgsToday").textContent = d.groupMessagesToday || 0; $("cStories").textContent = d.storiesLive || 0; $("cPages").textContent = d.pages || 0; $("cCalls").textContent = d.callsToday || 0; $("cEvents").textContent = d.eventsUpcoming || 0; $("cListings").textContent = d.listings || 0; $("cDisk").textContent = (d.mediaFiles || 0) + " · " + d.photoMB + " MB / " + d.freeGB; $("cPhotoApproval").checked = d.photoApproval;
+  $("cMsgsToday").textContent = d.messagesToday; $("cGroups").textContent = d.groups || 0; $("cGroupMsgsToday").textContent = d.groupMessagesToday || 0; $("cStories").textContent = d.storiesLive || 0; $("cPages").textContent = d.pages || 0; $("cCalls").textContent = d.callsToday || 0; $("cEvents").textContent = d.eventsUpcoming || 0; $("cListings").textContent = d.listings || 0; $("cQueueTips").textContent = d.queueTips || 0; $("cQueueSpots").textContent = d.queueSpots || 0; $("cDisk").textContent = (d.mediaFiles || 0) + " · " + d.photoMB + " MB / " + d.freeGB; $("cPhotoApproval").checked = d.photoApproval;
   const pend = $("cPending"); pend.replaceChildren();
   d.pendingPosts.forEach(p => pend.append(cItem("Post · " + when(p.at) + (p.reports ? " · " + p.reports + " report(s)" : ""), p.username, p.text, p.photo,
     [["Approve", { action: "post-ok", id: p.id }], ["Hide", { action: "post-hide", id: p.id }], ["Delete", { action: "post-delete", id: p.id }, true]])));
@@ -365,9 +367,13 @@ async function loadCommunity() {
     [["Approve", { action: "event-ok", id: x.id }], ["Hide", { action: "event-hide", id: x.id }], ["Delete", { action: "event-delete", id: x.id }, true]])));
   (d.pendingListings || []).forEach(x => pend.append(cItem("Marketplace item · " + when(x.at) + (x.reports ? " · " + x.reports + " report(s)" : ""), x.username, x.text, null,
     [["Approve", { action: "listing-ok", id: x.id }], ["Hide", { action: "listing-hide", id: x.id }], ["Delete", { action: "listing-delete", id: x.id }, true]])));
+  (d.pendingQueueTips || []).forEach(x => pend.append(cItem("Queue tip · " + when(x.at) + (x.reports ? " · " + x.reports + " report(s)" : ""), x.username, x.text, null,
+    [["Approve", { action: "queuetip-ok", id: x.id }], ["Hide", { action: "queuetip-hide", id: x.id }], ["Delete", { action: "queuetip-delete", id: x.id }, true]])));
+  (d.pendingQueueSpots || []).forEach(x => pend.append(cItem("Stop added by a member · " + when(x.at) + (x.reports ? " · " + x.reports + " report(s)" : ""), x.username, x.text, null,
+    [["Approve", { action: "queuespot-ok", id: x.id }], ["Hide", { action: "queuespot-hide", id: x.id }], ["Delete", { action: "queuespot-delete", id: x.id }, true]])));
   if (!pend.children.length) pend.append(el("p", null, "Nothing waiting."));
   const rep = $("cReports"); rep.replaceChildren();
-  const KINDS = { post: "Post", comment: "Comment", user: "Profile", message: "Private message", groupmsg: "Group message", group: "Group", story: "Status", page: "Page", event: "Event", listing: "Marketplace item" };
+  const KINDS = { post: "Post", comment: "Comment", user: "Profile", message: "Private message", groupmsg: "Group message", group: "Group", story: "Status", page: "Page", event: "Event", listing: "Marketplace item", queuetip: "Queue tip", queuespot: "Stop added by a member" };
   d.reports.forEach(r => {
     const i = r.item || {}, meta = KINDS[r.kind] + " · reported " + r.count + " time(s) · " + when(r.at) + (r.reasons ? " · " + r.reasons : "") + (i.status ? " · now: " + i.status : "");
     const btns = [];
@@ -381,6 +387,7 @@ async function loadCommunity() {
     if (r.kind === "story") btns.push(["Keep", { action: "story-ok", id: r.id }], ["Delete", { action: "story-delete", id: r.id }, true]);
     if (r.kind === "event") btns.push(["Keep", { action: "event-ok", id: r.id }], ["Hide", { action: "event-hide", id: r.id }], ["Delete", { action: "event-delete", id: r.id }, true]);
     if (r.kind === "listing") btns.push(["Keep", { action: "listing-ok", id: r.id }], ["Hide", { action: "listing-hide", id: r.id }], ["Delete", { action: "listing-delete", id: r.id }, true]);
+    if (r.kind === "queuetip" || r.kind === "queuespot") btns.push(["Keep", { action: r.kind + "-ok", id: r.id }], ["Hide", { action: r.kind + "-hide", id: r.id }], ["Delete", { action: r.kind + "-delete", id: r.id }, true], ["⛔ Block this person", { action: "ban-author", kind: r.kind, id: r.id, reason: r.reasons || "" }]);
     btns.push(["Close report", { action: "dismiss", kind: r.kind, id: r.id }]);
     rep.append(cItem(meta, i.username, i.text || (r.item ? "" : "(already removed)"), i.photo, btns));
   });
