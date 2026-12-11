@@ -925,7 +925,7 @@ CREATE TABLE IF NOT EXISTS s_codes (
 
   // ---------- group chats and Status / Stories (server/qindia-groups.js, server/qindia-stories.js) ----------
   const ext = { ytOf, fbOf, notify, avatarUrl, db, r, login, bad, now, line, para, takeMedia, mediaKind, mediaOut, dropMedia, pubUser, blockedEither, follows, limited, isBad, isDoubtful, photoApproval, hold,
-    reportKinds: {}, reportItem: {}, ownerActions: {}, ownerCounts: {}, ownerPending: {} };
+    reportKinds: {}, reportItem: {}, ownerActions: {}, ownerCounts: {}, ownerPending: {}, authorOf: {} };
   require("./qindia-groups")(ext);
   require("./qindia-stories")(ext);
   Object.assign(ext, { POST_SQL, visible, notBlocked, postOut, before, PAGE, ipHash, who });
@@ -938,6 +938,7 @@ CREATE TABLE IF NOT EXISTS s_codes (
   require("./qindia-market")(ext);
   require("./qindia-shorts")(ext);
   require("./qindia-video")(ext);
+  require("./qindia-queue")(ext); // /queue-spots: where to queue at bus, train, metro, taxi and private stops
 
   // One-tap block by the owner. Everything the person posted (posts, videos, Shorts, live links, comments) disappears
   // from the whole site at once, because every list shows only members whose status is "ok". Their logins end.
@@ -1023,7 +1024,8 @@ CREATE TABLE IF NOT EXISTS s_codes (
       case "ban": case "unban": case "ban-author": {
         // ban-author: block the person who wrote a reported post or comment ({ id, kind: "post" | "comment" }).
         let uid = id;
-        if (act === "ban-author") { const t = b.kind === "comment" ? db.prepare("SELECT user_id FROM s_comments WHERE id = ?").get(id) : db.prepare("SELECT user_id FROM s_posts WHERE id = ?").get(id); uid = t ? t.user_id : 0; }
+        if (act === "ban-author" && ext.authorOf[b.kind]) uid = ext.authorOf[b.kind](id) || 0;
+        else if (act === "ban-author") { const t = b.kind === "comment" ? db.prepare("SELECT user_id FROM s_comments WHERE id = ?").get(id) : db.prepare("SELECT user_id FROM s_posts WHERE id = ?").get(id); uid = t ? t.user_id : 0; }
         const u = db.prepare("SELECT * FROM s_users WHERE id = ?").get(uid);
         if (!u) return bad(res, "Not found.", 404);
         db.prepare("UPDATE s_users SET status = ? WHERE id = ?").run(act === "unban" ? "ok" : "banned", u.id);

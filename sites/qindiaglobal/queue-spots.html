@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where to Queue · bus, train, metro, taxi and private stops · Qindiaglobal</title>
+<meta name="description" content="A free world map of bus stops, railway and metro stations, taxi and auto stands, ferry jetties and private bus pick-up points, with tips from fellow travellers on exactly where to stand in line. By Qindiaglobal, a citizens' initiative.">
+<meta name="theme-color" content="#1d3557">
+<link rel="canonical" href="https://qindiaglobal.com/queue-spots">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Where to Queue · Qindiaglobal">
+<meta property="og:description" content="Find your bus stop, station, taxi or auto stand, or private bus pick-up point and see where to stand in line. Free, worldwide.">
+<meta property="og:image" content="https://qindiaglobal.com/og.png">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<style>
+.q-hero{background:var(--deep);color:#fff;border-radius:22px;padding:22px 18px;margin:16px 0}
+.q-hero h1{color:#fff;font-size:clamp(26px,6.5vw,38px);margin:0 0 6px}
+.q-hero p{margin:0;opacity:.92}
+.tnote{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--muted);margin:0}
+.qbar{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}
+.qbar form{display:flex;gap:6px}
+.qbar input{flex:1;font-size:17px;padding:12px 14px;min-width:0}
+.qbar .btn{padding:12px 16px;white-space:nowrap}
+.places{list-style:none;margin:6px 0 0;padding:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.places li button{display:block;width:100%;text-align:start;font:inherit;font-size:14px;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;cursor:pointer}
+.places li:last-child button{border-bottom:0}
+.places li button:hover{background:var(--bg)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.chips button{flex:none;font:inherit;font-size:14px;font-weight:700;border-radius:999px;padding:6px 12px;border:2px solid var(--c,var(--deep));background:#fff;color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--c,var(--deep));color:#fff}
+.mapwrap{position:relative;isolation:isolate;z-index:0;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+#map{height:62vh;min-height:340px;background:#e9eef3}
+.mapmsg{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:500;background:rgba(29,53,87,.92);color:#fff;border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;max-width:90%;text-align:center;pointer-events:none}
+.mapmsg:empty{display:none}
+.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
+.box h2{font-size:20px;margin:0 0 6px}
+.kindtag{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;color:#fff;background:var(--c,#555)}
+.howto{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 14px;margin:10px 0;font-size:15px}
+.howto b{color:var(--accent)}
+.tips{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.tips li{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tips p{margin:0 0 6px;white-space:pre-wrap;font-size:15px}
+.tips small{color:var(--muted);font-size:12px}
+.tact{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tact button,.sbtn{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--deep);text-decoration:none;display:inline-block}
+.tact button[aria-pressed=true]{background:var(--deep);color:#fff}
+.pend{font-size:12px;font-weight:700;color:#9a3412;background:#ffedd5;border-radius:6px;padding:1px 6px}
+textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;min-height:84px;box-sizing:border-box}
+.addf{display:grid;gap:8px;margin-top:10px}
+.addf select,.addf input{font-size:16px;padding:10px 12px}
+.near{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.near button{display:flex;gap:10px;align-items:center;width:100%;text-align:start;font:inherit;font-size:15px;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;cursor:pointer}
+.near .dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--c)}
+.near span{flex:1}
+.near small{color:var(--muted)}
+.qtip{background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:14px 16px;margin-top:14px}
+.qtip h2{color:var(--accent);font-size:18px;margin:0 0 6px}
+.qtip ul{margin:0;padding-inline-start:20px}
+.adding #map{cursor:crosshair}
+.me-dot{width:16px;height:16px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 2px #2563eb}
+.qbar form .btn{flex:none}
+@media (max-width:520px){.qbar{grid-template-columns:1fr}#nearMe{width:100%}}
+</style>
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Qindiaglobal">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="/pwa.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="brand" href="/" aria-label="Qindiaglobal home"><b>Q</b>india<span>global</span></a>
+    <select id="lang" aria-label="Language"></select>
+  </div>
+  <nav class="wrap nav"><a href="/" data-x="navHome">Home</a><a href="/queue-spots" aria-current="page"><b data-x="navQueue">Where to Queue</b></a><a href="/local-train" data-x="navTrain">Local Train Time</a><a href="/community" data-x="navCommunity">Community</a><a href="/blog/">Blog</a></nav>
+</header>
+<main class="wrap block">
+  <section class="q-hero">
+    <h1 data-x="h1">Where to Queue</h1>
+    <p data-x="lead">Find any bus stop, railway or metro station, taxi or auto stand, ferry jetty or private bus pick-up point, anywhere in the world, and see where to stand in line.</p>
+  </section>
+  <p class="tnote"><b data-x="noteH">Please note:</b> <span data-x="note">Stops come from OpenStreetMap (a free map made by volunteers) and from Qindia members. Queue tips are written by fellow travellers, not by any transport company. Qindiaglobal is a citizens' initiative and is not approved by or connected with any government body or transport operator.</span></p>
+
+  <div class="qbar">
+    <form id="find" role="search">
+      <input id="q" type="search" placeholder="Search a city, area or station" data-xph="ph" aria-label="Search a place" autocomplete="off">
+      <button class="btn ghost" type="submit" data-x="search">Search</button>
+    </form>
+    <button class="btn" type="button" id="nearMe">📍 <span data-x="nearMe">Near me</span></button>
+  </div>
+  <ul class="places" id="places" hidden></ul>
+  <p class="msg bad" id="findMsg" role="alert"></p>
+
+  <div class="chips" id="chips" role="group" aria-label="Kinds of stop"></div>
+  <div class="mapwrap" id="mapwrap">
+    <div id="map" role="application" aria-label="Map of transport stops"></div>
+    <div class="mapmsg" id="mapMsg" aria-live="polite"></div>
+  </div>
+  <p style="margin:8px 0 0;display:flex;gap:8px;flex-wrap:wrap">
+    <button class="sbtn" type="button" id="addBtn">➕ <span data-x="addBtn">Add a missing stop (e.g. private bus pick-up point)</span></button>
+  </p>
+
+  <section class="box" id="addBox" hidden>
+    <h2 data-x="addH">Add a missing stop</h2>
+    <p class="small" style="margin:0;color:var(--muted)" id="addLead" data-x="addLead">Tap the map exactly where people wait.</p>
+    <form class="addf" id="addForm" hidden>
+      <label><span data-x="kindL">What kind of stop?</span> <select id="addKind"></select></label>
+      <label><span data-x="nameL">Name</span> <input id="addName" maxlength="100" placeholder="e.g. Sai Travels pick-up, opposite City Mall" data-xph="namePh"></label>
+      <label><span data-x="tipL">Where should people stand in line? (optional)</span> <textarea id="addTip" maxlength="600" placeholder="e.g. Queue starts at the blue pole, along the wall. Board by booking number." data-xph="tipPh"></textarea></label>
+      <p class="msg" id="addMsg" role="alert"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" data-x="save">Save</button><button class="btn ghost" type="button" id="addCancel" data-x="cancel">Cancel</button></div>
+    </form>
+  </section>
+
+  <section class="box" id="panel" hidden></section>
+
+  <section class="box">
+    <h2 data-x="nearH">Stops near the centre of the map</h2>
+    <p class="small" style="margin:0;color:var(--muted)" id="nearLead" data-x="nearLead">Zoom in on the map, search a place or tap Near me.</p>
+    <ul class="near" id="near"></ul>
+  </section>
+
+  <section class="qtip">
+    <h2 data-x="rulesH">Queue like a Qindian 🙂 (everywhere)</h2>
+    <ul>
+      <li data-x="r1">Join the line at the back. Never push in or keep a place for friends who are not there.</li>
+      <li data-x="r2">Let people get off first, then board one by one.</li>
+      <li data-x="r3">Give your place or seat to elderly people, pregnant women, people with disabilities and parents with small children.</li>
+      <li data-x="r4">Keep your bag in front, keep a little space, and do not block doors, steps or footpaths.</li>
+      <li data-x="r5">Where there is no line, start one. Others will follow.</li>
+    </ul>
+  </section>
+  <p class="small" style="color:var(--muted);margin-top:10px" data-x="credit">Map data © OpenStreetMap contributors (ODbL). Missing or wrong stop on the map? Anyone can fix it for free at openstreetmap.org, or add it here.</p>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p class="disc"><b data-t="discH"></b> <span data-t="disc"></span></p>
+    <p class="small"><span data-t="tagline"></span> · qindiaglobal.com</p>
+  </div>
+</footer>
+<script src="/i18n.js"></script>
+<script src="/i18n-in1.js"></script>
+<script src="/i18n-in2.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/queue-spots.js"></script>
+</body>
+</html>
